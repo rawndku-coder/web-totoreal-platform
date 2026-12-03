@@ -77,6 +77,24 @@ get_header();
   </div>
 </section>
 
+<!-- ADVANCED COURSES -->
+<section class="section">
+  <div class="container">
+    <div class="premium-callout">
+      <div>
+        <p class="premium-kicker"><i class="fa-solid fa-crown" aria-hidden="true"></i> Premium learning</p>
+        <h2>Ready to go advanced?</h2>
+        <p>Build deeper skills with focused courses in HTML, CSS, JavaScript, Python, PHP, and MySQL.</p>
+      </div>
+      <div class="premium-callout-offers">
+        <span><b>$9</b> per course, lifetime access</span>
+        <span><b>$19.99</b> monthly, all courses</span>
+        <a href="<?php echo esc_url( pt_url( 'advanced-courses' ) ); ?>" class="btn btn-solid sm">Explore Advanced Courses <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+      </div>
+    </div>
+  </div>
+</section>
+
 <!-- WHY -->
 <section class="section" id="why">
   <div class="container">
@@ -99,10 +117,10 @@ get_header();
       <p class="team-intro">Four passionate developers, working together to build the best programming tutorials for you.</p>
     </div>
     <div class="team">
-      <article class="member"><?php echo pt_picture( 'team-zaid', 'Illustrated portrait of Zaid Ahmed', 320, 405 ); ?><div class="member-info"><h3>Zaid <span>Ahmed</span></h3><p><i class="fa-solid fa-display" aria-hidden="true"></i> Full Stack Developer</p></div></article>
-      <article class="member"><?php echo pt_picture( 'team-rawand', 'Illustrated portrait of Rawand Abdullah', 320, 390 ); ?><div class="member-info"><h3>Rawand <span>Abdulrahman</span></h3><p><i class="fa-solid fa-code" aria-hidden="true"></i> UI Developer</p></div></article>
-      <article class="member"><?php echo pt_picture( 'team-ravand', 'Illustrated portrait of Ravand Shafiq', 320, 390 ); ?><div class="member-info"><h3>Ravand <span>Yusif</span></h3><p><i class="fa-solid fa-chart-column" aria-hidden="true"></i> Data Scientist</p></div></article>
-      <article class="member"><?php echo pt_picture( 'team-ayman', 'Illustrated portrait of Ayman Mohammed', 330, 405 ); ?><div class="member-info"><h3>Ayman <span>Abid</span></h3><p><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> AI Tools User</p></div></article>
+      <article class="member"><?php echo pt_picture( 'team-zaid', 'Illustrated portrait of Zaid Ahmed', 320, 405 ); ?><div class="member-info"><h3>Zaid <span>Ahmed</span></h3><p><i class="fa-solid fa-display" aria-hidden="true"></i> Full Stack Developer</p><div class="social"><a href="#" aria-label="Zaid Ahmed on Telegram"><i class="fa-brands fa-telegram" aria-hidden="true"></i></a><a href="#" aria-label="Zaid Ahmed on GitHub"><i class="fa-brands fa-github" aria-hidden="true"></i></a></div></div></article>
+      <article class="member"><?php echo pt_picture( 'team-rawand', 'Illustrated portrait of Rawand Abdullah', 320, 390 ); ?><div class="member-info"><h3>Rawand <span>Abdulrahman</span></h3><p><i class="fa-solid fa-code" aria-hidden="true"></i> UI Developer</p><div class="social"><a href="#" aria-label="Rawand Abdulrahman on Telegram"><i class="fa-brands fa-telegram" aria-hidden="true"></i></a><a href="#" aria-label="Rawand Abdulrahman on GitHub"><i class="fa-brands fa-github" aria-hidden="true"></i></a></div></div></article>
+      <article class="member"><?php echo pt_picture( 'team-ravand', 'Illustrated portrait of Ravand Shafiq', 320, 390 ); ?><div class="member-info"><h3>Ravand <span>Yusif</span></h3><p><i class="fa-solid fa-chart-column" aria-hidden="true"></i> Data Scientist</p><div class="social"><a href="#" aria-label="Ravand Yusif on Telegram"><i class="fa-brands fa-telegram" aria-hidden="true"></i></a><a href="#" aria-label="Ravand Yusif on GitHub"><i class="fa-brands fa-github" aria-hidden="true"></i></a></div></div></article>
+      <article class="member"><?php echo pt_picture( 'team-ayman', 'Illustrated portrait of Ayman Mohammed', 330, 405 ); ?><div class="member-info"><h3>Ayman <span>Abid</span></h3><p><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> AI Tools User</p><div class="social"><a href="#" aria-label="Ayman Abid on Telegram"><i class="fa-brands fa-telegram" aria-hidden="true"></i></a><a href="#" aria-label="Ayman Abid on GitHub"><i class="fa-brands fa-github" aria-hidden="true"></i></a></div></div></article>
     </div>
   </div>
 </section>

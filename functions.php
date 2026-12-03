@@ -6,7 +6,7 @@
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
 // Bump this when theme assets change so browsers fetch the latest CSS and JS.
-define( 'PT_VERSION', '1.0.11' );
+define( 'PT_VERSION', '1.0.16' );
 
 /* ---------------------------------------------------------------
  * Helpers
@@ -23,6 +23,558 @@ function pt_guides() {
 		'mysql'      => 'MySQL',
 	);
 }
+
+/** Footer information pages: slug => title. */
+function pt_resource_pages() {
+	return array(
+		'faqs'            => 'FAQs',
+		'contact-us'      => 'Contact Us',
+		'privacy-policy'  => 'Privacy Policy',
+		'terms-of-service' => 'Terms of Service',
+	);
+}
+
+/** Paid advanced courses: slug => course data. */
+function pt_paid_courses() {
+	return array(
+		'html' => array(
+			'title' => 'Advanced HTML',
+			'icon' => 'fa-brands fa-html5',
+			'description' => 'Build accessible, well-structured pages and forms with modern HTML.',
+			'lessons' => array(
+				array(
+					'title' => 'Build accessible forms',
+					'description' => 'Create a course-enrollment form that works with a keyboard and assistive technology. You will connect labels and fields, use native email validation, and understand why browser checks do not replace server-side validation.',
+					'objectives' => array(
+						'Associate each input with a visible label.',
+						'Choose an input type that matches the information.',
+						'Use required and autocomplete to guide visitors.',
+						'Explain what must still be checked on the server.',
+					),
+					'example' => <<<'HTML'
+<form action="/enroll" method="post">
+  <fieldset>
+    <legend>Enroll in a course</legend>
+    <label for="full-name">Your name</label>
+    <input id="full-name" name="name" autocomplete="name" required>
+
+    <label for="email">Email address</label>
+    <input id="email" name="email" type="email"
+           autocomplete="email" required>
+
+    <button type="submit">Request enrollment</button>
+  </fieldset>
+</form>
+HTML,
+					'walkthrough' => array(
+						array(
+							'title' => 'Group related controls',
+							'text' => 'The fieldset groups the enrollment fields, and its legend gives that group a name. This is especially helpful when a form has multiple sections.',
+						),
+						array(
+							'title' => 'Make labels work',
+							'text' => 'Each label for value matches an input id. Clicking the label focuses its field, and assistive technology can announce what information belongs there.',
+						),
+						array(
+							'title' => 'Use browser validation as a first step',
+							'text' => 'The email type and required attributes provide useful browser checks. A visitor can still bypass browser checks, so the server must validate the submitted name and email before using them. The /enroll action is a placeholder for a server route that you must build.',
+						),
+					),
+					'practice' => 'Add an optional phone-number field and a required checkbox confirming the visitor agrees to be contacted about enrollment. Keep both controls clearly labeled.',
+					'solution' => <<<'HTML'
+<label for="phone">Phone number (optional)</label>
+<input id="phone" name="phone" type="tel"
+       autocomplete="tel">
+
+<div>
+  <input id="contact-consent" name="contact_consent"
+         type="checkbox" required>
+  <label for="contact-consent">
+    I agree to be contacted about this enrollment.
+  </label>
+</div>
+HTML
+				),
+				array(
+					'title' => 'Present data with semantic tables',
+					'description' => 'Use tables for information with row-and-column relationships, not for page layout. Add a caption and scope header cells so screen readers can associate each value with its heading.',
+					'example' => <<<'HTML'
+<table>
+  <caption>Course schedule</caption>
+  <thead>
+    <tr><th scope="col">Course</th><th scope="col">Level</th></tr>
+  </thead>
+  <tbody>
+    <tr><th scope="row">HTML</th><td>Beginner</td></tr>
+    <tr><th scope="row">CSS</th><td>Intermediate</td></tr>
+  </tbody>
+</table>
+HTML
+				),
+				array(
+					'title' => 'Structure complex pages',
+					'description' => 'Use landmarks such as header, nav, main, article, and footer to describe a page. Keep heading levels logical and use sectioning elements only when they represent a meaningful part of the content.',
+					'example' => <<<'HTML'
+<main>
+  <article>
+    <h1>Learning HTML</h1>
+    <section aria-labelledby="tables-title">
+      <h2 id="tables-title">Accessible tables</h2>
+      <p>Use headers to explain the data relationships.</p>
+    </section>
+  </article>
+</main>
+HTML
+				),
+				array(
+					'title' => 'Improve metadata and media',
+					'description' => 'Write a useful page title and description, declare the document language, and provide image alternatives. Use picture and srcset when different image sources suit different screen sizes.',
+					'example' => <<<'HTML'
+<html lang="en">
+  <head>
+    <meta name="description" content="Practical HTML lessons">
+    <title>HTML Learning Path</title>
+  </head>
+  <body>
+    <img src="diagram.webp" alt="A diagram of page landmarks"
+         width="800" height="450">
+  </body>
+</html>
+HTML
+				),
+			),
+		),
+		'css' => array(
+			'title' => 'Advanced CSS',
+			'icon' => 'fa-brands fa-css3-alt',
+			'description' => 'Create resilient interfaces with modern layouts, tokens, and responsive techniques.',
+			'lessons' => array(
+				array(
+					'title' => 'Build layouts with Grid',
+					'description' => 'Use Grid for two-dimensional layouts and minmax with auto-fit to create columns that adapt without a breakpoint for every screen width.',
+					'example' => <<<'CSS'
+.course-grid {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit, minmax(min(100%, 16rem), 1fr)
+  );
+  gap: 1rem;
+}
+CSS
+				),
+				array(
+					'title' => 'Create responsive components',
+					'description' => 'Container queries let a component respond to the space its parent provides, making reusable cards and sidebars work in different parts of a page.',
+					'example' => <<<'CSS'
+.course-card-list {
+  container-type: inline-size;
+}
+
+@container (min-width: 34rem) {
+  .course-card {
+    display: grid;
+    grid-template-columns: 1fr 2fr;
+  }
+}
+CSS
+				),
+				array(
+					'title' => 'Use design tokens and themes',
+					'description' => 'Store repeated colors, spacing, and typography in custom properties. A theme can override those tokens in one place instead of repeating values across selectors.',
+					'example' => <<<'CSS'
+:root {
+  color-scheme: light dark;
+  --surface: #102b20;
+  --text: #f2f7f3;
+  --space-card: 1.25rem;
+}
+
+.card {
+  padding: var(--space-card);
+  color: var(--text);
+  background: var(--surface);
+}
+CSS
+				),
+				array(
+					'title' => 'Make motion and states accessible',
+					'description' => 'Keep keyboard focus visible, use hover and focus states together, and reduce non-essential animation when a visitor asks for less motion.',
+					'example' => <<<'CSS'
+.button:hover,
+.button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+  }
+}
+CSS
+				),
+			),
+		),
+		'javascript' => array(
+			'title' => 'Advanced JavaScript',
+			'icon' => 'fa-brands fa-js',
+			'description' => 'Build maintainable browser applications with asynchronous code and modern APIs.',
+			'lessons' => array(
+				array(
+					'title' => 'Organize code with modules',
+					'description' => 'Split related behavior into modules with explicit exports and imports. This keeps files focused and makes dependencies easier to follow.',
+					'example' => <<<'JS'
+// greeting.js
+export function greet(name) {
+  return `Hello, ${name}!`;
+}
+
+// app.js
+import { greet } from "./greeting.js";
+console.log(greet("Ada"));
+JS
+				),
+				array(
+					'title' => 'Load data asynchronously',
+					'description' => 'Use async and await to write promise-based code in a readable sequence. Check the response status before parsing data because fetch does not reject for HTTP error statuses.',
+					'example' => <<<'JS'
+async function loadCourses() {
+  const response = await fetch("/api/courses");
+  if (!response.ok) {
+    throw new Error(`Request failed: ${response.status}`);
+  }
+  return response.json();
+}
+JS
+				),
+				array(
+					'title' => 'Manage interface state and events',
+					'description' => 'Treat the DOM as a view of application state. Delegate events from a stable parent when a list changes dynamically, and update the interface from the event target.',
+					'example' => <<<'JS'
+const list = document.querySelector("#courses");
+
+list.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-course]");
+  if (!button) return;
+
+  button.setAttribute("aria-pressed", "true");
+});
+JS
+				),
+				array(
+					'title' => 'Handle errors and clean up',
+					'description' => 'Catch expected failures at the boundary where you can show a useful message. Abort obsolete requests when a view is removed or a newer request replaces them.',
+					'example' => <<<'JS'
+const controller = new AbortController();
+
+try {
+  const response = await fetch("/api/courses", {
+    signal: controller.signal,
+  });
+  if (!response.ok) throw new Error("Could not load courses");
+} catch (error) {
+  if (error.name !== "AbortError") {
+    console.error(error);
+  }
+}
+JS
+				),
+			),
+		),
+		'python' => array(
+			'title' => 'Advanced Python',
+			'icon' => 'fa-brands fa-python',
+			'description' => 'Move beyond the basics with reusable Python code and practical application patterns.',
+			'lessons' => array(
+				array(
+					'title' => 'Work with comprehensions and generators',
+					'description' => 'Comprehensions express simple transformations clearly. Generators produce values on demand, which can save memory when processing large inputs.',
+					'example' => <<<'PYTHON'
+def completed_titles(courses):
+    return (
+        course["title"]
+        for course in courses
+        if course["complete"]
+    )
+
+titles = list(completed_titles(course_data))
+PYTHON
+				),
+				array(
+					'title' => 'Model behavior with classes and composition',
+					'description' => 'Use classes when related state and behavior belong together. Prefer composing small objects over deep inheritance chains, and keep each object responsible for one clear role.',
+					'example' => <<<'PYTHON'
+class Course:
+    def __init__(self, title, lessons):
+        self.title = title
+        self.lessons = list(lessons)
+
+    @property
+    def lesson_count(self):
+        return len(self.lessons)
+PYTHON
+				),
+				array(
+					'title' => 'Handle files and expected errors',
+					'description' => 'Use a context manager so files close even when an error occurs. Catch specific exceptions you can handle and let unexpected failures remain visible.',
+					'example' => <<<'PYTHON'
+import json
+
+try:
+    with open("courses.json", encoding="utf-8") as file:
+        courses = json.load(file)
+except FileNotFoundError:
+    courses = []
+except json.JSONDecodeError as error:
+    raise ValueError("Course data is not valid JSON") from error
+PYTHON
+				),
+				array(
+					'title' => 'Create reusable modules and tests',
+					'description' => 'Keep reusable functions in importable modules and test behavior with focused assertions. Tests should cover normal cases and important edge cases.',
+					'example' => <<<'PYTHON'
+def average(scores):
+    if not scores:
+        raise ValueError("scores cannot be empty")
+    return sum(scores) / len(scores)
+
+def test_average():
+    assert average([70, 90]) == 80
+PYTHON
+				),
+			),
+		),
+		'php' => array(
+			'title' => 'Advanced PHP',
+			'icon' => 'fa-brands fa-php',
+			'description' => 'Organize server-side applications with safer database and request-handling patterns.',
+			'lessons' => array(
+				array(
+					'title' => 'Organize code with classes and namespaces',
+					'description' => 'Namespaces prevent class-name collisions as an application grows. Keep classes focused and inject collaborators rather than making hidden global dependencies.',
+					'example' => <<<'PHP'
+<?php
+namespace App\Courses;
+
+final class Course
+{
+    private $title;
+
+    public function __construct(string $title)
+    {
+        $this->title = $title;
+    }
+
+    public function title(): string
+    {
+        return $this->title;
+    }
+}
+PHP
+				),
+				array(
+					'title' => 'Query databases with prepared statements',
+					'description' => 'Bind user-provided values as parameters instead of joining them into SQL. Prepared statements separate query structure from data and help prevent SQL injection.',
+					'example' => <<<'PHP'
+<?php
+$statement = $pdo->prepare(
+    'SELECT title FROM courses WHERE id = :id'
+);
+$statement->execute(['id' => $courseId]);
+$course = $statement->fetch();
+PHP
+				),
+				array(
+					'title' => 'Validate forms and escape output',
+					'description' => 'Validate request data on the server even when the browser has form constraints. Escape values for the output context, such as HTML text, and use CSRF protection for state-changing forms.',
+					'example' => <<<'PHP'
+<?php
+$email = filter_input(INPUT_POST, 'email', FILTER_VALIDATE_EMAIL);
+if (!$email) {
+    http_response_code(400);
+    exit('Enter a valid email address.');
+}
+
+echo htmlspecialchars($email, ENT_QUOTES, 'UTF-8');
+PHP
+				),
+				array(
+					'title' => 'Separate application responsibilities',
+					'description' => 'Keep request handling, business rules, and persistence separate. Small functions with clear inputs and outputs are easier to test and reuse.',
+					'example' => <<<'PHP'
+<?php
+function findCourse(PDO $pdo, int $id): ?array
+{
+    $query = $pdo->prepare(
+        'SELECT id, title FROM courses WHERE id = ?'
+    );
+    $query->execute([$id]);
+    $course = $query->fetch(PDO::FETCH_ASSOC);
+
+    return $course ?: null;
+}
+PHP
+				),
+			),
+		),
+		'mysql' => array(
+			'title' => 'Advanced MySQL',
+			'icon' => 'fa-solid fa-database',
+			'description' => 'Design efficient relational data and improve query performance.',
+			'lessons' => array(
+				array(
+					'title' => 'Combine related tables with joins',
+					'description' => 'Join rows through keys that represent real relationships. Use clear aliases and select only the columns the application needs.',
+					'example' => <<<'SQL'
+SELECT c.title, l.title AS lesson
+FROM courses AS c
+JOIN lessons AS l ON l.course_id = c.id
+WHERE c.published = 1
+ORDER BY c.title, l.position;
+SQL
+				),
+				array(
+					'title' => 'Use indexes and inspect query plans',
+					'description' => 'Indexes can speed up filters and joins but require storage and add work to writes. Use EXPLAIN to inspect how MySQL plans a query before deciding which index is useful.',
+					'example' => <<<'SQL'
+CREATE INDEX idx_lessons_course_position
+  ON lessons (course_id, position);
+
+EXPLAIN
+SELECT title
+FROM lessons
+WHERE course_id = 12
+ORDER BY position;
+SQL
+				),
+				array(
+					'title' => 'Protect related changes with transactions',
+					'description' => 'Transactions group related writes so they can be committed together or rolled back on failure. Keep transactions short and handle errors in the application.',
+					'example' => <<<'SQL'
+START TRANSACTION;
+
+UPDATE course_seats
+SET available = available - 1
+WHERE course_id = 12 AND available > 0;
+
+INSERT INTO enrollments (course_id, user_id)
+VALUES (12, 42);
+
+COMMIT;
+SQL
+				),
+				array(
+					'title' => 'Design schemas with data integrity',
+					'description' => 'Choose appropriate types, primary keys, and foreign keys. Constraints express rules in the database so invalid relationships cannot be stored by mistake.',
+					'example' => <<<'SQL'
+CREATE TABLE lessons (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  course_id BIGINT NOT NULL,
+  title VARCHAR(180) NOT NULL,
+  position INT NOT NULL,
+  UNIQUE (course_id, position),
+  FOREIGN KEY (course_id) REFERENCES courses(id)
+);
+SQL
+				),
+			),
+		),
+	);
+}
+
+function pt_is_paid_course_page() {
+	if ( ! is_page() ) { return false; }
+	$post = get_queried_object();
+	if ( ! $post || ! $post->post_parent ) { return false; }
+	$parent = get_post( $post->post_parent );
+	return $parent && 'advanced-courses' === $parent->post_name
+		&& isset( pt_paid_courses()[ $post->post_name ] );
+}
+
+function pt_is_valid_access_date( $date ) {
+	if ( ! is_string( $date ) || ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date ) ) { return false; }
+	$parts = explode( '-', $date );
+	return checkdate( (int) $parts[1], (int) $parts[2], (int) $parts[0] );
+}
+
+function pt_user_has_paid_course_access( $course_slug, $user_id = 0 ) {
+	$user_id = $user_id ? absint( $user_id ) : get_current_user_id();
+	if ( ! $user_id || ! isset( pt_paid_courses()[ $course_slug ] ) ) { return false; }
+
+	$all_access_until = get_user_meta( $user_id, 'pt_paid_all_access_until', true );
+	if ( pt_is_valid_access_date( $all_access_until ) && $all_access_until >= current_time( 'Y-m-d' ) ) {
+		return true;
+	}
+
+	$granted_courses = get_user_meta( $user_id, 'pt_paid_course_access', true );
+	return is_array( $granted_courses ) && in_array( $course_slug, $granted_courses, true );
+}
+
+function pt_render_paid_access_fields( $user ) {
+	if ( ! current_user_can( 'manage_options' ) ) { return; }
+	$granted_courses = get_user_meta( $user->ID, 'pt_paid_course_access', true );
+	$granted_courses = is_array( $granted_courses ) ? $granted_courses : array();
+	$all_access_until = get_user_meta( $user->ID, 'pt_paid_all_access_until', true );
+	?>
+	<h2><?php esc_html_e( 'Premium course access', 'programming-tutorials' ); ?></h2>
+	<table class="form-table" role="presentation">
+		<tr>
+			<th><label for="pt-paid-all-access-until"><?php esc_html_e( 'Monthly all-access', 'programming-tutorials' ); ?></label></th>
+			<td>
+				<input type="date" id="pt-paid-all-access-until" name="pt_paid_all_access_until" value="<?php echo esc_attr( is_string( $all_access_until ) ? $all_access_until : '' ); ?>">
+				<p class="description"><?php esc_html_e( 'Set the paid-through date for the $19.99 monthly plan. Clear the date to remove all-course access.', 'programming-tutorials' ); ?></p>
+			</td>
+		</tr>
+		<tr>
+			<th><?php esc_html_e( 'Lifetime course access', 'programming-tutorials' ); ?></th>
+			<td>
+				<?php foreach ( pt_paid_courses() as $slug => $course ) : ?>
+					<label class="pt-paid-course-option">
+						<input type="checkbox" name="pt_paid_course_access[]" value="<?php echo esc_attr( $slug ); ?>" <?php checked( in_array( $slug, $granted_courses, true ) ); ?>>
+						<?php echo esc_html( $course['title'] ); ?>
+					</label>
+				<?php endforeach; ?>
+				<p class="description"><?php esc_html_e( 'Selected courses remain available until you uncheck them.', 'programming-tutorials' ); ?></p>
+			</td>
+		</tr>
+	</table>
+	<?php
+	wp_nonce_field( 'pt_save_paid_access', 'pt_paid_access_nonce' );
+}
+add_action( 'show_user_profile', 'pt_render_paid_access_fields' );
+add_action( 'edit_user_profile', 'pt_render_paid_access_fields' );
+
+function pt_save_paid_access_fields( $user_id ) {
+	if ( ! current_user_can( 'manage_options' ) || ! current_user_can( 'edit_user', $user_id ) ) { return; }
+	$nonce = isset( $_POST['pt_paid_access_nonce'] ) && is_string( $_POST['pt_paid_access_nonce'] )
+		? sanitize_text_field( wp_unslash( $_POST['pt_paid_access_nonce'] ) )
+		: '';
+	if ( ! $nonce || ! wp_verify_nonce( $nonce, 'pt_save_paid_access' ) ) { return; }
+
+	$all_access_until = isset( $_POST['pt_paid_all_access_until'] ) && is_string( $_POST['pt_paid_all_access_until'] )
+		? sanitize_text_field( wp_unslash( $_POST['pt_paid_all_access_until'] ) )
+		: '';
+	if ( '' !== $all_access_until && ! pt_is_valid_access_date( $all_access_until ) ) {
+		wp_die( esc_html__( 'Enter a valid monthly access expiration date.', 'programming-tutorials' ), esc_html__( 'Invalid access date', 'programming-tutorials' ), array( 'back_link' => true ) );
+	}
+
+	$submitted_courses = isset( $_POST['pt_paid_course_access'] ) ? wp_unslash( $_POST['pt_paid_course_access'] ) : array();
+	$submitted_courses = is_array( $submitted_courses ) ? array_filter( $submitted_courses, 'is_string' ) : array();
+	$submitted_courses = array_map( 'sanitize_key', $submitted_courses );
+	$granted_courses = array_values( array_intersect( array_keys( pt_paid_courses() ), $submitted_courses ) );
+	update_user_meta( $user_id, 'pt_paid_course_access', $granted_courses );
+
+	if ( '' === $all_access_until ) {
+		delete_user_meta( $user_id, 'pt_paid_all_access_until' );
+	} else {
+		update_user_meta( $user_id, 'pt_paid_all_access_until', $all_access_until );
+	}
+}
+add_action( 'personal_options_update', 'pt_save_paid_access_fields' );
+add_action( 'edit_user_profile_update', 'pt_save_paid_access_fields' );
 
 /** Pretty URL for a theme page, e.g. pt_url('tutorials/css'). '' = home. */
 function pt_url( $path = '' ) {
@@ -118,6 +670,14 @@ add_filter( 'template_include', function ( $template ) {
 		$guide = locate_template( 'guide.php' );
 		if ( $guide ) { return $guide; }
 	}
+	if ( is_page( array_keys( pt_resource_pages() ) ) ) {
+		$resource = locate_template( 'resource-page.php' );
+		if ( $resource ) { return $resource; }
+	}
+	if ( is_page( 'advanced-courses' ) || pt_is_paid_course_page() ) {
+		$paid_courses = locate_template( 'paid-courses.php' );
+		if ( $paid_courses ) { return $paid_courses; }
+	}
 	return $template;
 } );
 
@@ -159,6 +719,25 @@ function pt_setup_pages() {
 	$make( 'Sign Up', 'signup' );
 	foreach ( pt_guides() as $slug => $label ) {
 		$make( $label . ' Tutorial', $slug, $tutorials );
+	}
+	foreach ( pt_resource_pages() as $slug => $title ) {
+		$resource_page = $make( $title, $slug );
+		if ( $resource_page && 'draft' === get_post_status( $resource_page ) ) {
+			wp_update_post( array(
+				'ID'          => $resource_page,
+				'post_status' => 'publish',
+			) );
+		}
+		$paid_courses_page = $make( 'Advanced Courses', 'advanced-courses' );
+		if ( $paid_courses_page && 'draft' === get_post_status( $paid_courses_page ) ) {
+			wp_update_post( array( 'ID' => $paid_courses_page, 'post_status' => 'publish' ) );
+		}
+		foreach ( pt_paid_courses() as $slug => $course ) {
+			$course_page = $make( $course['title'], $slug, $paid_courses_page );
+			if ( $course_page && 'draft' === get_post_status( $course_page ) ) {
+				wp_update_post( array( 'ID' => $course_page, 'post_status' => 'publish' ) );
+			}
+		}
 	}
 
 	update_option( 'show_on_front', 'page' );

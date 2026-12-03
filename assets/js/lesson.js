@@ -4,12 +4,14 @@ const PT = window.PT || { tutorials: '/tutorials/', lesson: '/lesson/' };
 const progressKey = 'programming-tutorials.completed-lessons';
 
 function readCompleted() {
-  try {
-    const value = JSON.parse(localStorage.getItem(progressKey) || '[]');
-    return Array.isArray(value) ? value : [];
-  } catch {
-    return [];
+  const stored = localStorage.getItem(progressKey);
+  if (!stored) return [];
+
+  const value = JSON.parse(stored);
+  if (!Array.isArray(value) || !value.every(slug => typeof slug === 'string')) {
+    throw new TypeError('Saved lesson progress has an unexpected format.');
   }
+  return value;
 }
 
 export function initLesson() {
@@ -36,7 +38,20 @@ export function initLesson() {
   page.querySelector('#lessonHeading').textContent = lesson.title;
   page.querySelector('#lessonSummary').textContent = lesson.summary;
   page.querySelector('#lessonMinutes').textContent = lesson.minutes;
-  page.querySelector('#lessonOutline').innerHTML = lesson.outline.map((step, index) => `<li><span>${String(index + 1).padStart(2, '0')}</span><p>${step}</p></li>`).join('');
+  const outline = page.querySelector('#lessonOutline');
+  const outlineItems = document.createDocumentFragment();
+  lesson.outline.forEach((step, index) => {
+    const item = document.createElement('li');
+    const number = document.createElement('span');
+    const description = document.createElement('p');
+    number.textContent = String(index + 1).padStart(2, '0');
+    description.textContent = step;
+    item.style.setProperty('--step-index', index);
+    item.append(number, description);
+    outlineItems.append(item);
+  });
+  outline.replaceChildren(outlineItems);
+  page.querySelector('#lessonStepCount').textContent = String(lesson.outline.length);
   page.querySelector('#lessonCode').textContent = lesson.example;
 
   const currentIndex = lessons.findIndex(item => item.slug === lesson.slug);
@@ -58,18 +73,41 @@ export function initLesson() {
     completionStatus.textContent = isComplete ? 'Progress saved on this device.' : '';
   };
 
-  let completed = readCompleted().includes(lesson.slug);
+  let completed = false;
+  let canSaveProgress = true;
+  let invalidProgress = false;
+  let completedLessons = new Set();
+  try {
+    completedLessons = new Set(readCompleted());
+    completed = completedLessons.has(lesson.slug);
+  } catch (error) {
+    if (error instanceof SyntaxError || error instanceof TypeError) {
+      invalidProgress = true;
+    } else {
+      canSaveProgress = false;
+      completeButton.disabled = true;
+      completionStatus.textContent = 'Progress storage is unavailable in this browser.';
+    }
+  }
   setCompleted(completed);
+  if (!canSaveProgress) {
+    completionStatus.textContent = 'Progress storage is unavailable in this browser.';
+  } else if (invalidProgress) {
+    completionStatus.textContent = 'Saved progress could not be read. Saving will replace the invalid data.';
+  }
   completeButton.addEventListener('click', () => {
-    completed = !completed;
-    const saved = new Set(readCompleted());
-    if (completed) saved.add(lesson.slug);
+    if (!canSaveProgress) return;
+
+    const nextCompleted = !completed;
+    const saved = new Set(completedLessons);
+    if (nextCompleted) saved.add(lesson.slug);
     else saved.delete(lesson.slug);
     try {
       localStorage.setItem(progressKey, JSON.stringify([...saved]));
+      completedLessons = saved;
+      completed = nextCompleted;
       setCompleted(completed);
     } catch {
-      completed = false;
       completionStatus.textContent = 'Progress could not be saved in this browser.';
     }
   });

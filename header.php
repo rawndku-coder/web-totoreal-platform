@@ -2,6 +2,7 @@
 /** Site header */
 $is_home  = is_front_page();
 $is_tut   = is_page( 'tutorials' ) || is_page( 'lesson' ) || pt_is_guide();
+$is_premium = is_page( 'advanced-courses' ) || pt_is_paid_course_page();
 ?><!DOCTYPE html>
 <html <?php language_attributes(); ?>>
 <head>
@@ -22,6 +23,7 @@ $is_tut   = is_page( 'tutorials' ) || is_page( 'lesson' ) || pt_is_guide();
       <div class="dropdown">
         <a href="<?php echo esc_url( pt_url( '' ) ); ?>#languages" class="dd-toggle" aria-expanded="false"><i class="fa-solid fa-book-open"></i> Courses <i class="fa-solid fa-chevron-down small"></i></a>
         <ul class="dd-menu">
+          <li><a href="<?php echo esc_url( pt_url( 'advanced-courses' ) ); ?>"<?php echo $is_premium ? ' class="active"' : ''; ?>><i class="fa-solid fa-crown" aria-hidden="true"></i> Advanced Courses</a></li>
           <?php foreach ( pt_guides() as $slug => $label ) : ?>
             <li><a href="<?php echo esc_url( pt_url( 'tutorials/' . $slug ) ); ?>"><?php echo esc_html( $label ); ?></a></li>
           <?php endforeach; ?>

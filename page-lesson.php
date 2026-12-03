@@ -9,7 +9,7 @@ get_header();
         <div class="lesson-topic"><span id="lessonTopic">Programming lesson</span><span id="lessonLevel">Getting ready</span></div>
         <h1 id="lessonHeading">Loading lesson...</h1>
         <p class="lesson-intro" id="lessonSummary">Preparing your tutorial.</p>
-        <div class="lesson-hero-meta"><span><i class="fa-regular fa-clock" aria-hidden="true"></i> <b id="lessonMinutes">—</b> min</span><span><i class="fa-solid fa-list-check" aria-hidden="true"></i> 3 steps</span></div>
+        <div class="lesson-hero-meta"><span><i class="fa-regular fa-clock" aria-hidden="true"></i> <b id="lessonMinutes">—</b> min</span><span><i class="fa-solid fa-list-check" aria-hidden="true"></i> <b id="lessonStepCount">3</b> steps</span></div>
       </div>
     </section>
 

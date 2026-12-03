@@ -1,0 +1,179 @@
+PROGRAMMING TUTORIALS - PRE-PUBLISH CHECKLIST
+================================================
+
+Use this before opening the site to the public. Check each item on a staging
+site first, then repeat the critical checks on the production domain.
+
+Important: this checklist is based on the theme files, not a live server scan.
+It cannot confirm your hosting, WordPress settings, plugins, email delivery,
+domain, SSL certificate, legal obligations, or actual page behavior.
+
+STATUS FOUND IN THE CURRENT THEME
+---------------------------------
+
+[ ] Paid courses do not have an integrated checkout. The catalog says that
+    payment and access are arranged manually. Decide whether this is acceptable
+    for launch. If yes, clearly explain payment instructions, verification time,
+    support contact, expiration, and refund/cancellation terms. Do not promise
+    instant access. If adding checkout, use a trusted provider and test its
+    payment notifications before granting course access.
+
+[ ] The HTML lesson example contains action="/enroll" as a teaching placeholder.
+    It is displayed as code, not as a working enrollment form. Label it clearly
+    as a placeholder, or build and test a real server endpoint before reusing
+    it in a live form.
+
+[ ] Sign-in and sign-up pages show Google and GitHub buttons, but they are
+    placeholders. Connect working identity-provider integrations or remove
+    those buttons before launch.
+
+[ ] Footer social links currently point to "#". Replace them with real profiles
+    or remove them so they do not look like working links.
+
+[ ] Lesson completion is stored in the visitor's browser, not synced between
+    devices. The FAQ mentions this; make sure the signup page and marketing
+    copy do not promise account-based or cross-device progress.
+
+[ ] The signup page asks users to agree to the Terms and Privacy Policy, but the
+    server-side registration handler does not currently check that checkbox.
+    Enforce the consent on the server and decide whether to record the policy
+    version and acceptance time before allowing public registration.
+
+[ ] The paid courses have curriculum summaries and code examples, but not every
+    course currently has the same depth of guided practice as the first HTML
+    lesson. Review and test all paid material before advertising it as a
+    complete course.
+
+LAUNCH BLOCKERS
+---------------
+
+Domain, hosting, and WordPress
+
+[ ] Set the production Site Address and WordPress Address to the final domain.
+[ ] Install and verify HTTPS. Redirect HTTP to HTTPS and check that pages,
+    images, scripts, fonts, and forms do not produce mixed-content warnings.
+[ ] Confirm the production permalink setting works. Visit Home, Tutorials,
+    every language guide, Login, Sign Up, Resources, and all six course URLs.
+[ ] Keep staging/private copies out of search results. Remove any noindex or
+    password protection from production only when it is ready.
+[ ] Confirm production PHP and WordPress versions are supported by the host and
+    theme. Update WordPress, plugins, and themes before launch.
+[ ] Turn off public error display/debug output on production. Know where server
+    and WordPress error logs can be reviewed.
+[ ] Take a complete database and file backup, and test that you can restore it.
+
+Accounts, signup, and email
+
+[ ] Decide whether public accounts are needed. If yes, enable
+    WordPress Settings > General > Anyone can register. Keep the default role
+    least-privileged (normally Subscriber); never let public signup create
+    administrators or editors.
+[ ] Require Terms/Privacy consent server-side, not only in the browser. Confirm
+    the accepted policy version/time is recorded if your policy or jurisdiction
+    requires it.
+[ ] Test signup with valid details, invalid email, duplicate email, short
+    password, terms unchecked, and registration disabled.
+[ ] Test login, logout, remember-me, wrong-password messages, and the Forgot
+    Password flow using a real email account.
+[ ] Configure reliable outgoing email (for example, authenticated SMTP). Check
+    registration and password-reset messages in inboxes and spam folders.
+[ ] Set the WordPress administrator email to a real, monitored address. The
+    Contact Us page uses that address.
+[ ] Add rate limiting and anti-spam protection appropriate for public signup,
+    login, and any contact or payment-request forms.
+
+Paid courses and access
+
+[ ] Publish clear prices, currency, whether a charge is one-time or recurring,
+    and exactly what access includes. Confirm the displayed $19.99 monthly plan
+    matches the actual arrangement.
+[ ] If keeping manual payment, write the actual steps and expected response time.
+    Give customers a safe way to identify their account without sending
+    passwords or payment-card details.
+[ ] Test every course while logged out, logged in without a grant, with access
+    to one course only, and with active all-access. Confirm direct course URLs
+    do not expose paid lesson material without access.
+[ ] Test the monthly access end date before, on, and after expiration. Remove a
+    course grant and verify access is removed. Test with a non-admin account.
+[ ] Do not collect or store card numbers in WordPress. If adding checkout, use
+    the provider's hosted/secure payment flow, verify payment server-side, and
+    test failed, duplicate, refunded, and expired payments.
+[ ] Review each course for accurate explanations, working examples, practice
+    tasks, and solutions. Check code against the language/runtime versions you
+    claim to support.
+
+Policies, privacy, and content
+
+[ ] Review the Privacy Policy against the production site: account data,
+    browser-local progress, WordPress cookies, Google Fonts, cdnjs icons, and
+    every installed analytics, form, security, or payment plugin.
+[ ] Review the Terms of Service. If selling courses, cover access duration,
+    recurring billing if any, cancellations, refunds, acceptable use, and
+    support. Get qualified advice for the laws that apply to your business.
+[ ] Confirm the Privacy Policy and Terms links work from signup and the footer.
+[ ] Check copyright, permission, and consent for all lesson text, images,
+    team photographs, logos, fonts, and other third-party assets.
+[ ] Replace all placeholder copy, "#" links, sample addresses, and test data.
+    Verify every contact and social link on desktop and mobile.
+[ ] Check that FAQ answers, course descriptions, pricing, and public promises
+    match the actual features. Do not promise synced progress or instant paid
+    access unless those features exist.
+
+QUALITY AND ACCESSIBILITY
+-------------------------
+
+[ ] Test the whole site on a phone, tablet, and desktop, including narrow
+    screens, zoom at 200%, and both portrait and landscape layouts.
+[ ] Navigate with a keyboard only. Confirm visible focus, logical tab order,
+    usable menus, labeled form fields, and usable error messages.
+[ ] Check headings, image alternative text, color contrast, form labels, and
+    reduced-motion behavior. Test with at least one screen reader if possible.
+[ ] Test search, copy-code buttons, lesson completion, and empty/no-result
+    states. Verify local progress survives refresh and understand that clearing
+    browser storage removes it.
+[ ] Check browser console and network errors on the main pages. Test current
+    Chrome, Firefox, Safari, and Edge if available.
+[ ] Test links and forms from the live domain, including the 404 page,
+    password reset, contact email, and every course access state.
+[ ] Give each page a useful title and description. Set the site icon, social
+    sharing image, sitemap, and canonical URLs. Check that the production site
+    is not accidentally blocked from search engines.
+[ ] Compress large images and check page speed on a mobile connection. Verify
+    external font/icon services load or that the page remains usable if they
+    are unavailable.
+
+SECURITY AND OPERATIONS
+-----------------------
+
+[ ] Use unique strong passwords and multi-factor authentication for administrator
+    accounts. Remove unused accounts and plugins.
+[ ] Limit administrator access to trusted people. Use least privilege for all
+    other accounts and review the WordPress default registration role.
+[ ] Keep automatic or scheduled backups, updates, and security monitoring in
+    place. Assign someone to review failed logins, PHP errors, and downtime.
+[ ] Confirm backups include both database and uploads/theme files; store a copy
+    separately from the hosting account and test restoration.
+[ ] Confirm the hosting account has a firewall and malware/security monitoring.
+    Never put API keys, payment secrets, or passwords in theme files or public
+    JavaScript.
+[ ] Decide how account deletion and privacy/data requests will be handled.
+    Document retention and backup-deletion timing.
+
+FINAL GO-LIVE TEST
+------------------
+
+[ ] Run the critical checks above on staging, then deploy the exact tested
+    version to production.
+[ ] On production, create a test user, test login and password reset, and verify
+    the signup email and Contact Us address.
+[ ] Confirm no test payment is charged. Verify any payment flow in provider
+    test mode before switching to live mode.
+[ ] Test the public navigation, each course URL, access denial, and admin-granted
+    access once more after deployment.
+[ ] Confirm backups are running, error logs are accessible, and one person is
+    responsible for responding to customer questions.
+[ ] After launch, check uptime, emails, signup spam, broken links, and error
+    logs daily for the first week. Keep WordPress, plugins, and backups
+    maintained on an ongoing schedule.
+
+END OF CHECKLIST

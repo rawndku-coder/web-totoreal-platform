@@ -13,23 +13,18 @@ $home = is_front_page();
       <li><a href="<?php echo esc_url( pt_url( '' ) ); ?>"><i class="fa-solid fa-house"></i> Home</a></li>
       <li><a href="<?php echo esc_url( pt_url( '' ) ); ?>#languages"><i class="fa-solid fa-book-open"></i> Courses</a></li>
       <li><a href="<?php echo esc_url( pt_url( 'tutorials' ) ); ?>"><i class="fa-solid fa-play"></i> Tutorials</a></li>
+      <li><a href="<?php echo esc_url( pt_url( 'advanced-courses' ) ); ?>"><i class="fa-solid fa-crown" aria-hidden="true"></i> Advanced Courses</a></li>
       <li><a href="<?php echo esc_url( pt_url( '' ) ); ?>#team"><i class="fa-solid fa-user-group"></i> Our Team</a></li>
     </ul></div>
-    <?php if ( $home ) : ?>
-    <div><h4>Learning Resources</h4><ul>
-      <li><a href="<?php echo esc_url( pt_url( 'tutorials' ) ); ?>"><i class="fa-solid fa-play" aria-hidden="true"></i> All tutorials</a></li>
-      <li><a href="<?php echo esc_url( pt_url( 'tutorials/html' ) ); ?>"><i class="fa-brands fa-html5" aria-hidden="true"></i> HTML guide</a></li>
-      <li><a href="<?php echo esc_url( pt_url( 'tutorials/css' ) ); ?>"><i class="fa-brands fa-css3-alt" aria-hidden="true"></i> CSS guide</a></li>
-      <li><a href="<?php echo esc_url( pt_url( 'tutorials/javascript' ) ); ?>"><i class="fa-brands fa-js" aria-hidden="true"></i> JavaScript guide</a></li>
+    <div><h4>Resources</h4><ul>
+      <li><a href="<?php echo esc_url( pt_url( 'faqs' ) ); ?>"><i class="fa-regular fa-file-lines" aria-hidden="true"></i> FAQs</a></li>
+      <li><a href="<?php echo esc_url( pt_url( 'contact-us' ) ); ?>"><i class="fa-solid fa-headset" aria-hidden="true"></i> Contact Us</a></li>
+      <li><a href="<?php echo esc_url( pt_url( 'privacy-policy' ) ); ?>"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Privacy Policy</a></li>
+      <li><a href="<?php echo esc_url( pt_url( 'terms-of-service' ) ); ?>"><i class="fa-regular fa-file-lines" aria-hidden="true"></i> Terms of Service</a></li>
     </ul></div>
+    <?php if ( $home ) : ?>
     <div class="community"><i class="fa-solid fa-graduation-cap"></i><p>Together,<br>Let's Build a Better<br>Programming Community! <i class="fa-solid fa-heart"></i></p></div>
     <?php else : ?>
-    <div><h4>Resources</h4><ul>
-      <li><a href="#"><i class="fa-regular fa-file-lines"></i> FAQs</a></li>
-      <li><a href="#"><i class="fa-solid fa-headset"></i> Contact Us</a></li>
-      <li><a href="#"><i class="fa-solid fa-shield-halved"></i> Privacy Policy</a></li>
-      <li><a href="#"><i class="fa-regular fa-file-lines"></i> Terms of Service</a></li>
-    </ul></div>
     <div><h4>Follow Us</h4><div class="follow">
       <a href="#" aria-label="YouTube"><i class="fa-brands fa-youtube"></i></a>
       <a href="#" aria-label="GitHub"><i class="fa-brands fa-github"></i></a>
