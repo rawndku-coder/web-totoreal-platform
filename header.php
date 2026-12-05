@@ -16,7 +16,7 @@ $is_premium = is_page( 'advanced-courses' ) || pt_is_paid_course_page();
 
 <header class="site-header">
   <div class="container nav">
-    <a href="<?php echo esc_url( pt_url( '' ) ); ?>" class="logo" aria-label="<?php esc_attr_e( 'Programming Tutorials home', 'programming-tutorials' ); ?>"><svg class="logo-mark" viewBox="0 0 64 64" aria-hidden="true"><path class="mark-badge" d="M32 3 57 17.5v29L32 61 7 46.5v-29L32 3Z"/><path class="mark-inner" d="M32 9 52 20.5v23L32 55 12 43.5v-23L32 9Z"/><path class="mark-code" d="m24 22-9.5 10L24 42m16-20 9.5 10L40 42"/><path class="mark-slash" d="m35.5 20-7 24"/><circle class="mark-spark" cx="47" cy="14" r="1.6"/></svg><span>Programming<br><b>Tutorials</b></span></a>
+    <a href="<?php echo esc_url( pt_url( '' ) ); ?>" class="logo" aria-label="<?php esc_attr_e( 'Programming Tutorials home', 'programming-tutorials' ); ?>"><svg class="logo-mark" viewBox="0 0 64 64" aria-hidden="true"><path class="mark-badge" d="M32 3 57 17.5v29L32 61 7 46.5v-29L32 3Z"/><path class="mark-morph-target" opacity="0" pointer-events="none" d="M32 4C47.46 4 60 16.54 60 32S47.46 60 32 60 4 47.46 4 32 16.54 4 32 4Z"/><path class="mark-inner" d="M32 9 52 20.5v23L32 55 12 43.5v-23L32 9Z"/><path class="mark-code" d="m24 22-9.5 10L24 42m16-20 9.5 10L40 42"/><path class="mark-slash" d="m35.5 20-7 24"/><circle class="mark-spark" cx="47" cy="14" r="1.6"/></svg><span>Programming<br><b>Tutorials</b></span></a>
     <button class="nav-toggle" aria-label="Toggle menu" aria-expanded="false"><i class="fa-solid fa-bars"></i></button>
     <nav class="menu" id="menu">
       <a href="<?php echo esc_url( pt_url( '' ) ); ?>"<?php echo $is_home ? ' class="active"' : ''; ?>><i class="fa-solid fa-house"></i> Home</a>

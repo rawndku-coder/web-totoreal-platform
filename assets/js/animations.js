@@ -25,7 +25,7 @@ export function initAnimations() {
   // Reveal content in a measured, staggered rhythm as it enters the viewport.
   // Skip hidden controls, text-heavy lesson content, and anything opted out.
   const revealCandidates = document.querySelectorAll(
-    'main section, main .card, main .lang, main .why > div, main .concept-card, main .lesson-panel, main .guide-sidebar, main .community, main .member, main .auth-card'
+    'main .card, main .lang, main .why > div, main .concept-card, main .lesson-panel, main .guide-sidebar, main .community, main .member, main .auth-card'
   );
   if (!reduceMotion && 'IntersectionObserver' in window) {
     const revealObserver = new IntersectionObserver(entries => {
@@ -101,51 +101,67 @@ export function initAnimations() {
   }
 }
 
-/** Morph the logo badge into its finished SVG mark on first paint. */
 function initLogoMorph(reduceMotion) {
   if (reduceMotion) return;
 
   const logos = document.querySelectorAll('.logo-mark');
   if (!logos.length) return;
 
-  const badgePath = [32, 3, 57, 17.5, 57, 46.5, 32, 61, 7, 46.5, 7, 17.5, 32, 3];
-  const innerPath = [32, 9, 52, 20.5, 52, 43.5, 32, 55, 12, 43.5, 12, 20.5, 32, 9];
-  const collapsedPath = [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32];
-  const pathFromPoints = points => `M${points[0]} ${points[1]} ${points[2]} ${points[3]} ${points[4]} ${points[5]} ${points[6]} ${points[7]} ${points[8]} ${points[9]} ${points[10]} ${points[11]} ${points[12]} ${points[13]}Z`;
+  Promise.all([
+    import('https://cdn.jsdelivr.net/npm/animejs@4.2.2/dist/modules/animation/animation.js'),
+    import('https://cdn.jsdelivr.net/npm/animejs@4.2.2/dist/modules/svg/morphto.js')
+  ]).then(([{ animate }, { morphTo }]) => {
+      logos.forEach(logo => {
+        const trigger = logo.closest('.logo');
+        const badge = logo.querySelector('.mark-badge');
+        const morphTarget = logo.querySelector('.mark-morph-target');
+        const originalShape = badge?.getAttribute('d');
+        const hoverShape = morphTarget?.getAttribute('d');
+        if (!trigger || !badge || !morphTarget || !originalShape || !hoverShape) return;
 
-  const morph = (path, target, duration, delay = 0) => {
-    path.setAttribute('d', pathFromPoints(collapsedPath));
-    const start = performance.now() + delay;
-    const frame = now => {
-      const progress = Math.min(1, Math.max(0, (now - start) / duration));
-      const eased = 1 - Math.pow(1 - progress, 3);
-      const points = target.map((value, index) => collapsedPath[index] + (value - collapsedPath[index]) * eased);
-      path.setAttribute('d', pathFromPoints(points));
-      if (progress < 1) requestAnimationFrame(frame);
-    };
-    requestAnimationFrame(frame);
-  };
+        let pointerActive = trigger.matches(':hover');
+        let focusActive = trigger.matches(':focus');
+        let isMorphed = false;
+        let isAnimating = false;
 
-  logos.forEach(logo => {
-    const badge = logo.querySelector('.mark-badge');
-    const inner = logo.querySelector('.mark-inner');
-    if (!badge || !inner) return;
+        const updateMorph = () => {
+          const shouldMorph = pointerActive || focusActive;
+          if (isAnimating || shouldMorph === isMorphed) return;
 
-    const drawable = [...logo.querySelectorAll('.mark-code, .mark-slash')];
-    drawable.forEach(path => {
-      const length = path.getTotalLength();
-      path.style.strokeDasharray = length;
-      path.style.strokeDashoffset = length;
-    });
-    logo.querySelector('.mark-spark')?.classList.add('logo-spark-hidden');
+          morphTarget.setAttribute('d', shouldMorph ? hoverShape : originalShape);
+          isAnimating = true;
+          animate(badge, {
+            d: morphTo(morphTarget),
+            duration: 460,
+            ease: 'inOutCubic',
+            onComplete: () => {
+              isMorphed = shouldMorph;
+              isAnimating = false;
+              updateMorph();
+            }
+          });
+        };
 
-    morph(badge, badgePath, 720);
-    morph(inner, innerPath, 620, 100);
-    setTimeout(() => {
-      drawable.forEach(path => {
-        path.style.strokeDashoffset = '0';
+        trigger.addEventListener('pointerenter', () => {
+          pointerActive = true;
+          updateMorph();
+        });
+        trigger.addEventListener('pointerleave', () => {
+          pointerActive = false;
+          updateMorph();
+        });
+        trigger.addEventListener('focus', () => {
+          focusActive = true;
+          updateMorph();
+        });
+        trigger.addEventListener('blur', () => {
+          focusActive = false;
+          updateMorph();
+        });
+        updateMorph();
       });
-      logo.querySelector('.mark-spark')?.classList.remove('logo-spark-hidden');
-    }, 460);
-  });
+    })
+    .catch(error => {
+      console.error('Anime.js failed to load; logo morph animation is disabled.', error);
+    });
 }

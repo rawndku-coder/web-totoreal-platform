@@ -112,6 +112,7 @@ function initSignup() {
     }
     sendAuth('pt_register', form, status, {
       name: name.value.trim(), email: email.value.trim(),
+      terms: terms.checked ? '1' : '',
       password: password.value
     });
   });
@@ -153,27 +154,8 @@ function initLoginForm() {
 
 }
 
-function initUnavailableAuthActions() {
-  document.querySelectorAll('.auth-card').forEach(card => {
-    const status = card.querySelector('.form-msg');
-    card.querySelectorAll('.social-btns button').forEach(button => {
-      button.addEventListener('click', () => {
-        status.textContent = `${button.textContent.trim()} sign-in is not configured yet.`;
-        status.focus();
-      });
-    });
-    card.querySelectorAll('.policy-link').forEach(link => {
-      link.addEventListener('click', event => {
-        event.preventDefault();
-        status.textContent = `${link.dataset.policy} page has not been added yet.`;
-      });
-    });
-  });
-}
-
 export function initLogin() {
   initPasswordVisibility();
   initSignup();
   initLoginForm();
-  initUnavailableAuthActions();
 }

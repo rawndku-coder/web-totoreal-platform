@@ -18,26 +18,20 @@ STATUS FOUND IN THE CURRENT THEME
     instant access. If adding checkout, use a trusted provider and test its
     payment notifications before granting course access.
 
-[ ] The HTML lesson example contains action="/enroll" as a teaching placeholder.
-    It is displayed as code, not as a working enrollment form. Label it clearly
-    as a placeholder, or build and test a real server endpoint before reusing
-    it in a live form.
+[x] The HTML lesson example's action="/enroll" is labeled in the displayed code
+    as a teaching placeholder, not a working enrollment form.
 
-[ ] Sign-in and sign-up pages show Google and GitHub buttons, but they are
-    placeholders. Connect working identity-provider integrations or remove
-    those buttons before launch.
+[x] Placeholder Google and GitHub sign-in buttons have been removed from the
+    sign-in and sign-up pages.
 
-[ ] Footer social links currently point to "#". Replace them with real profiles
-    or remove them so they do not look like working links.
+[x] Placeholder social links have been removed from the footer and team cards.
 
 [ ] Lesson completion is stored in the visitor's browser, not synced between
     devices. The FAQ mentions this; make sure the signup page and marketing
     copy do not promise account-based or cross-device progress.
 
-[ ] The signup page asks users to agree to the Terms and Privacy Policy, but the
-    server-side registration handler does not currently check that checkbox.
-    Enforce the consent on the server and decide whether to record the policy
-    version and acceptance time before allowing public registration.
+[x] Signup consent is required by the server-side registration handler, and
+    accepted policy versions and the UTC acceptance time are recorded.
 
 [ ] The paid courses have curriculum summaries and code examples, but not every
     course currently has the same depth of guided practice as the first HTML

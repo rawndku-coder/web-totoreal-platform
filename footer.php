@@ -8,7 +8,7 @@ $home = is_front_page();
 <?php else : ?>
 <footer class="site-footer">
   <div class="container foot-grid">
-    <div><a href="<?php echo esc_url( pt_url( '' ) ); ?>" class="logo" aria-label="<?php esc_attr_e( 'Programming Tutorials home', 'programming-tutorials' ); ?>"><svg class="logo-mark" viewBox="0 0 64 64" aria-hidden="true"><path class="mark-badge" d="M32 3 57 17.5v29L32 61 7 46.5v-29L32 3Z"/><path class="mark-inner" d="M32 9 52 20.5v23L32 55 12 43.5v-23L32 9Z"/><path class="mark-code" d="m24 22-9.5 10L24 42m16-20 9.5 10L40 42"/><path class="mark-slash" d="m35.5 20-7 24"/><circle class="mark-spark" cx="47" cy="14" r="1.6"/></svg><span>Programming<br><b>Tutorials</b></span></a><p class="muted">Learn Today. Lead Tomorrow.</p></div>
+    <div><a href="<?php echo esc_url( pt_url( '' ) ); ?>" class="logo" aria-label="<?php esc_attr_e( 'Programming Tutorials home', 'programming-tutorials' ); ?>"><svg class="logo-mark" viewBox="0 0 64 64" aria-hidden="true"><path class="mark-badge" d="M32 3 57 17.5v29L32 61 7 46.5v-29L32 3Z"/><path class="mark-morph-target" opacity="0" pointer-events="none" d="M32 4C47.46 4 60 16.54 60 32S47.46 60 32 60 4 47.46 4 32 16.54 4 32 4Z"/><path class="mark-inner" d="M32 9 52 20.5v23L32 55 12 43.5v-23L32 9Z"/><path class="mark-code" d="m24 22-9.5 10L24 42m16-20 9.5 10L40 42"/><path class="mark-slash" d="m35.5 20-7 24"/><circle class="mark-spark" cx="47" cy="14" r="1.6"/></svg><span>Programming<br><b>Tutorials</b></span></a><p class="muted">Learn Today. Lead Tomorrow.</p></div>
     <div><h4>Quick Links</h4><ul>
       <li><a href="<?php echo esc_url( pt_url( '' ) ); ?>"><i class="fa-solid fa-house"></i> Home</a></li>
       <li><a href="<?php echo esc_url( pt_url( '' ) ); ?>#languages"><i class="fa-solid fa-book-open"></i> Courses</a></li>
@@ -25,12 +25,6 @@ $home = is_front_page();
     <?php if ( $home ) : ?>
     <div class="community"><i class="fa-solid fa-graduation-cap"></i><p>Together,<br>Let's Build a Better<br>Programming Community! <i class="fa-solid fa-heart"></i></p></div>
     <?php else : ?>
-    <div><h4>Follow Us</h4><div class="follow">
-      <a href="#" aria-label="YouTube"><i class="fa-brands fa-youtube"></i></a>
-      <a href="#" aria-label="GitHub"><i class="fa-brands fa-github"></i></a>
-      <a href="#" aria-label="LinkedIn"><i class="fa-brands fa-linkedin-in"></i></a>
-      <a href="#" aria-label="Telegram"><i class="fa-brands fa-telegram"></i></a>
-    </div></div>
     <div class="community"><i class="fa-solid fa-graduation-cap"></i><p>Together,<br>Let's Build a Better<br>Programming Community!</p></div>
     <?php endif; ?>
   </div>

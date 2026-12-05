@@ -5,7 +5,7 @@ get_header( 'auth' );
 ?>
 <main class="auth-wrap">
 <aside class="auth-side" aria-hidden="true">
-  <a href="<?php echo esc_url( pt_url('') ); ?>" class="logo"><svg class="logo-mark" viewBox="0 0 64 64" aria-hidden="true"><path class="mark-badge" d="M32 3 57 17.5v29L32 61 7 46.5v-29L32 3Z"/><path class="mark-inner" d="M32 9 52 20.5v23L32 55 12 43.5v-23L32 9Z"/><path class="mark-code" d="m24 22-9.5 10L24 42m16-20 9.5 10L40 42"/><path class="mark-slash" d="m35.5 20-7 24"/><circle class="mark-spark" cx="47" cy="14" r="1.6"/></svg><span>Programming<br><b>Tutorials</b></span></a>
+  <a href="<?php echo esc_url( pt_url('') ); ?>" class="logo"><svg class="logo-mark" viewBox="0 0 64 64" aria-hidden="true"><path class="mark-badge" d="M32 3 57 17.5v29L32 61 7 46.5v-29L32 3Z"/><path class="mark-morph-target" opacity="0" pointer-events="none" d="M32 4C47.46 4 60 16.54 60 32S47.46 60 32 60 4 47.46 4 32 16.54 4 32 4Z"/><path class="mark-inner" d="M32 9 52 20.5v23L32 55 12 43.5v-23L32 9Z"/><path class="mark-code" d="m24 22-9.5 10L24 42m16-20 9.5 10L40 42"/><path class="mark-slash" d="m35.5 20-7 24"/><circle class="mark-spark" cx="47" cy="14" r="1.6"/></svg><span>Programming<br><b>Tutorials</b></span></a>
   <div class="side-code"><pre><code><i>const</i> learner = {
   name: <em>"You"</em>,
   goal: <em>"Build your future"</em>,
@@ -29,8 +29,6 @@ get_header( 'auth' );
       <button type="submit" class="btn btn-solid lg block">Log in</button>
       <p class="form-msg" role="status" aria-live="polite"></p>
     </form>
-    <div class="divider"><span>or continue with</span></div>
-<div class="social-btns"><button type="button" class="btn btn-ghost sm"><i class="fa-brands fa-google"></i> Google</button><button type="button" class="btn btn-ghost sm"><i class="fa-brands fa-github"></i> GitHub</button></div>
     <p class="switch">New here? <a href="<?php echo esc_url( pt_url('signup') ); ?>" class="link">Create an account</a></p>
   </div>
 </section>
