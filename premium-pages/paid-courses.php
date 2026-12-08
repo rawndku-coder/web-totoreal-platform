@@ -2,7 +2,7 @@
 $courses = pt_paid_courses();
 $is_catalog = is_page( 'advanced-courses' );
 $is_admin = current_user_can( 'manage_options' );
-$course_slug = get_post_field( 'post_name', get_queried_object_id() );
+$course_slug = sanitize_key( get_post_field( 'post_name', get_queried_object_id() ) );
 $course = $is_catalog || ! isset( $courses[ $course_slug ] ) ? null : $courses[ $course_slug ];
 $preview_requested = isset( $_GET['pt_course_preview'] )
   && is_string( $_GET['pt_course_preview'] )
@@ -21,6 +21,13 @@ get_header();
 <main class="paid-courses-page">
   <section class="page-hero">
     <div class="container">
+      <?php if ( ! $is_catalog ) : ?>
+        <nav class="premium-breadcrumb" aria-label="Breadcrumb">
+          <a href="<?php echo esc_url( pt_url( 'advanced-courses' ) ); ?>">Advanced Courses</a>
+          <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+          <span aria-current="page"><?php echo esc_html( $course['title'] ); ?></span>
+        </nav>
+      <?php endif; ?>
       <p class="page-kicker"><i class="fa-solid fa-crown" aria-hidden="true"></i> Premium learning</p>
       <?php if ( $is_catalog ) : ?>
         <h1>Advanced Courses</h1>
@@ -56,6 +63,9 @@ get_header();
         </div>
         <p class="premium-payment-note">Payments are arranged outside this site for now. After payment, create an account or sign in, then contact us with your account email. An administrator will verify payment and grant access manually.</p>
         <div class="premium-course-grid">
+          <?php if ( empty( $courses ) ) : ?>
+            <p>No advanced courses are available right now.</p>
+          <?php endif; ?>
           <?php foreach ( $courses as $slug => $course_item ) : ?>
             <?php $course_has_access = pt_user_has_paid_course_access( $slug ); ?>
             <?php $course_url = pt_url( 'advanced-courses/' . $slug ); ?>
@@ -94,9 +104,10 @@ get_header();
           <p class="premium-outline-note">Work through these <?php echo esc_html( number_format_i18n( count( $course['lessons'] ) ) ); ?> practical lessons to build advanced skills step by step.</p>
           <div class="premium-lessons">
             <?php foreach ( $course['lessons'] as $lesson_number => $lesson ) : ?>
-              <article class="premium-lesson">
+              <?php $lesson_id = 'lesson-' . ( (int) $lesson_number + 1 ); ?>
+              <article class="premium-lesson" aria-labelledby="<?php echo esc_attr( $lesson_id ); ?>">
                 <p class="premium-lesson-number">Lesson <?php echo esc_html( str_pad( (string) ( $lesson_number + 1 ), 2, '0', STR_PAD_LEFT ) ); ?></p>
-                <h3><?php echo esc_html( $lesson['title'] ); ?></h3>
+                <h3 id="<?php echo esc_attr( $lesson_id ); ?>"><?php echo esc_html( $lesson['title'] ); ?></h3>
                 <p><?php echo esc_html( $lesson['description'] ); ?></p>
                 <?php if ( ! empty( $lesson['objectives'] ) ) : ?>
                   <div class="premium-lesson-objectives">

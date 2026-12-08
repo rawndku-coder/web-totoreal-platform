@@ -1776,7 +1776,9 @@ JSX
 
 	$additional_lessons = require get_theme_file_path( 'premium-pages/additional-lessons.php' );
 	foreach ( $additional_lessons as $course_slug => $lessons ) {
-		$courses[ $course_slug ]['lessons'] = array_merge( $courses[ $course_slug ]['lessons'], $lessons );
+		if ( isset( $courses[ $course_slug ], $courses[ $course_slug ]['lessons'] ) && is_array( $lessons ) ) {
+			$courses[ $course_slug ]['lessons'] = array_merge( $courses[ $course_slug ]['lessons'], $lessons );
+		}
 	}
 
 	return $courses;
@@ -1909,6 +1911,999 @@ function pt_is_guide() {
  * Theme setup + assets
  * ------------------------------------------------------------- */
 
+function pt_home_section_labels() {
+	return array(
+		'hero'      => 'Hero',
+		'languages' => 'Languages',
+		'tutorials' => 'Popular Tutorials',
+		'courses'   => 'Advanced Courses',
+		'why'       => 'Why Choose Us',
+		'team'      => 'Team',
+	);
+}
+
+function pt_sanitize_container_layout( $layout ) {
+	return in_array( $layout, array( 'full-width', 'contained' ), true ) ? $layout : 'full-width';
+}
+
+function pt_sanitize_container_width( $width ) {
+	return min( 1800, max( 840, absint( $width ) ) );
+}
+
+function pt_sanitize_home_custom_pages( $pages ) {
+	$pages    = is_array( $pages ) ? $pages : array();
+	$sanitized = array();
+	$seen_ids  = array();
+
+	foreach ( array_slice( $pages, 0, 25 ) as $page ) {
+		if ( ! is_array( $page ) ) {
+			continue;
+		}
+
+		$id    = isset( $page['id'] ) && is_string( $page['id'] ) ? sanitize_key( $page['id'] ) : '';
+		$title = isset( $page['title'] ) && is_string( $page['title'] ) ? sanitize_text_field( $page['title'] ) : '';
+		$slug  = isset( $page['slug'] ) && is_string( $page['slug'] ) ? sanitize_title( $page['slug'] ) : '';
+		if ( '' === $id || isset( $seen_ids[ $id ] ) ) {
+			continue;
+		}
+
+		$seen_ids[ $id ] = true;
+		$sanitized[] = array(
+			'id'      => $id,
+			'title'   => $title,
+			'slug'    => $slug,
+			'content' => isset( $page['content'] ) && is_string( $page['content'] ) ? wp_kses_post( $page['content'] ) : '',
+			'page_id' => isset( $page['page_id'] ) ? absint( $page['page_id'] ) : 0,
+		);
+	}
+
+	return $sanitized;
+}
+
+function pt_get_home_custom_pages() {
+	$pages = pt_sanitize_home_custom_pages( get_theme_mod( 'pt_home_custom_pages', array() ) );
+
+	foreach ( $pages as &$page ) {
+		$posts = get_posts( array(
+			'post_type'      => 'page',
+			'post_status'    => 'publish',
+			'meta_key'       => '_pt_customizer_page_key',
+			'meta_value'     => $page['id'],
+			'posts_per_page' => 1,
+		) );
+		$post = $posts ? $posts[0] : null;
+		if ( $post ) {
+			$page['page_id'] = (int) $post->ID;
+			$page['title']   = get_the_title( $post );
+			$page['slug']    = $post->post_name;
+		} else {
+			$page['page_id'] = 0;
+		}
+		$page['url'] = pt_get_home_custom_page_url( $page );
+		$page['current'] = ! empty( $page['page_id'] ) && is_page( $page['page_id'] );
+	}
+	unset( $page );
+
+	return array_values( array_filter( $pages, function ( $page ) {
+		return '' !== $page['title'] && '' !== $page['slug'];
+	} ) );
+}
+
+function pt_get_home_custom_page_url( $page ) {
+	if ( ! empty( $page['page_id'] ) ) {
+		$url = get_permalink( $page['page_id'] );
+		if ( $url ) {
+			return $url;
+		}
+	}
+
+	return home_url( user_trailingslashit( $page['slug'] ) );
+}
+
+function pt_home_item_groups() {
+	$course_items = array();
+	foreach ( pt_paid_courses() as $slug => $course ) {
+		$course_items[ 'course-' . $slug ] = $course['title'];
+	}
+	$custom_page_items = array();
+	$custom_pages      = array();
+	foreach ( pt_get_home_custom_pages() as $page ) {
+		$custom_pages[ $page['id'] ] = $page;
+	}
+	global $wp_customize;
+	if ( isset( $wp_customize ) && $wp_customize instanceof WP_Customize_Manager ) {
+		$values = $wp_customize->unsanitized_post_values( array(
+			'exclude_post_data' => true,
+			'exclude_changeset' => false,
+		) );
+		if ( isset( $values['pt_home_custom_pages'] ) && is_array( $values['pt_home_custom_pages'] ) ) {
+			foreach ( pt_sanitize_home_custom_pages( $values['pt_home_custom_pages'] ) as $page ) {
+				$custom_pages[ $page['id'] ] = $page;
+			}
+		}
+	}
+	foreach ( $custom_pages as $page ) {
+		$custom_page_items[ 'custom-page-' . $page['id'] ] = $page['title'];
+	}
+
+	return array(
+		'header-brand' => array(
+			'label' => 'Header logo',
+			'items' => array(
+				'mark' => 'Logo icon',
+				'name' => 'Site name',
+			),
+		),
+		'header-nav' => array(
+			'label' => 'Header navigation',
+			'items' => array_merge( array(
+				'home'      => 'Home',
+				'courses'   => 'Courses menu',
+				'tutorials' => 'Tutorials',
+				'about'     => 'About',
+				'team'      => 'Our Team',
+			), $custom_page_items ),
+		),
+		'header-auth' => array(
+			'label' => 'Header account actions',
+			'items' => array(
+				'user'   => 'Signed-in user',
+				'login'  => 'Login',
+				'signup' => 'Sign Up',
+				'logout' => 'Log out',
+			),
+		),
+		'header-search' => array(
+			'label' => 'Header search',
+			'items' => array(
+				'query'  => 'Search field',
+				'submit' => 'Search button',
+			),
+		),
+		'hero-layout' => array(
+			'label' => 'Hero columns',
+			'items' => array(
+				'copy'   => 'Text and buttons',
+				'visual' => 'Illustration',
+			),
+		),
+		'hero-copy' => array(
+			'label' => 'Hero content',
+			'items' => array(
+				'pill'        => 'Learning tagline',
+				'title'       => 'Main heading',
+				'description' => 'Description',
+				'actions'     => 'Buttons',
+			),
+		),
+		'hero-actions' => array(
+			'label' => 'Hero buttons',
+			'items' => array(
+				'start'   => 'Start Learning',
+				'explore' => 'Explore Courses',
+			),
+		),
+		'language-content' => array(
+			'label' => 'Languages section',
+			'items' => array(
+				'title' => 'Heading',
+				'cards' => 'Language cards',
+			),
+		),
+		'language-cards' => array(
+			'label' => 'Language cards',
+			'items' => array(
+				'html'       => 'HTML',
+				'css'        => 'CSS',
+				'javascript' => 'JavaScript',
+				'python'     => 'Python',
+				'php'        => 'PHP',
+				'mysql'      => 'MySQL',
+			),
+		),
+		'tutorial-content' => array(
+			'label' => 'Tutorials section',
+			'items' => array(
+				'title' => 'Heading',
+				'cards' => 'Tutorial cards',
+				'empty' => 'No-results message',
+			),
+		),
+		'tutorial-cards' => array(
+			'label' => 'Tutorial cards',
+			'items' => array(
+				'html'       => 'Introduction to HTML',
+				'css'        => 'CSS Flexbox Guide',
+				'javascript' => 'JavaScript DOM',
+				'python'     => 'Python Basics',
+			),
+		),
+		'courses-content' => array(
+			'label' => 'Advanced courses section',
+			'items' => array(
+				'title'    => 'Section heading',
+				'cards'    => 'Your course cards',
+				'callout'  => 'Course promotion',
+			),
+		),
+		'course-callout' => array(
+			'label' => 'Course promotion content',
+			'items' => array(
+				'intro'  => 'Promotion text',
+				'offers' => 'Prices and link',
+			),
+		),
+		'premium-course-cards' => array(
+			'label' => 'Your advanced course cards',
+			'items' => $course_items,
+		),
+		'why-content' => array(
+			'label' => 'Why Choose Us section',
+			'items' => array(
+				'title' => 'Heading',
+				'cards' => 'Benefit cards',
+			),
+		),
+		'why-cards' => array(
+			'label' => 'Benefit cards',
+			'items' => array(
+				'beginner'   => 'Beginner Friendly',
+				'lessons'    => 'Step-by-Step Lessons',
+				'examples'   => 'Practical Examples',
+				'resources'  => 'Free Resources',
+			),
+		),
+		'team-content' => array(
+			'label' => 'Team section',
+			'items' => array(
+				'heading' => 'Team introduction',
+				'cards'   => 'Team member cards',
+			),
+		),
+		'team-heading' => array(
+			'label' => 'Team introduction',
+			'items' => array(
+				'kicker'      => 'Eyebrow',
+				'title'       => 'Heading',
+				'description' => 'Description',
+			),
+		),
+		'team-cards' => array(
+			'label' => 'Team member cards',
+			'items' => array(
+				'zaid'   => 'Zaid Ahmed',
+				'rawand' => 'Rawand Abdulrahman',
+				'ravand' => 'Ravand Yusif',
+				'ayman'  => 'Ayman Abid',
+			),
+		),
+		'footer-columns' => array(
+			'label' => 'Footer columns',
+			'items' => array(
+				'brand'     => 'Brand',
+				'quicklinks'=> 'Quick Links',
+				'resources' => 'Resources',
+				'community' => 'Community',
+			),
+		),
+		'footer-brand' => array(
+			'label' => 'Footer brand',
+			'items' => array(
+				'logo'    => 'Logo',
+				'tagline' => 'Tagline',
+			),
+		),
+		'footer-community' => array(
+			'label' => 'Footer community',
+			'items' => array(
+				'icon'    => 'Icon',
+				'message' => 'Community message',
+			),
+		),
+		'footer-quick-links' => array(
+			'label' => 'Footer quick links',
+			'items' => array_merge( array(
+				'home'      => 'Home',
+				'courses'   => 'Courses',
+				'tutorials' => 'Tutorials',
+				'advanced'  => 'Advanced Courses',
+				'team'      => 'Our Team',
+			), $custom_page_items ),
+		),
+		'footer-resources' => array(
+			'label' => 'Footer resources',
+			'items' => array(
+				'faqs'      => 'FAQs',
+				'contact'   => 'Contact Us',
+				'privacy'   => 'Privacy Policy',
+				'terms'     => 'Terms of Service',
+			),
+		),
+		'footer-bottom' => array(
+			'label' => 'Footer credits',
+			'items' => array(
+				'copyright' => 'Copyright',
+				'designed'  => 'Designed by',
+			),
+		),
+	);
+}
+
+function pt_sanitize_home_section_order( $order ) {
+	$sections = pt_home_section_labels();
+	$order    = is_array( $order ) ? $order : array();
+	$sanitized = array();
+
+	foreach ( $order as $section ) {
+		if ( is_string( $section ) && isset( $sections[ $section ] ) && ! in_array( $section, $sanitized, true ) ) {
+			$sanitized[] = $section;
+		}
+	}
+
+	return array_merge( $sanitized, array_values( array_diff( array_keys( $sections ), $sanitized ) ) );
+}
+
+function pt_sanitize_home_item_order( $orders ) {
+	$groups    = pt_home_item_groups();
+	$orders    = is_array( $orders ) ? $orders : array();
+	$sanitized = array();
+
+	foreach ( $groups as $group => $definition ) {
+		$items = isset( $orders[ $group ] ) && is_array( $orders[ $group ] ) ? $orders[ $group ] : array();
+		$valid = array();
+		foreach ( $items as $item ) {
+			if ( is_string( $item ) && isset( $definition['items'][ $item ] ) && ! in_array( $item, $valid, true ) ) {
+				$valid[] = $item;
+			}
+		}
+		$sanitized[ $group ] = array_merge( $valid, array_values( array_diff( array_keys( $definition['items'] ), $valid ) ) );
+	}
+
+	return $sanitized;
+}
+
+function pt_get_home_section_order() {
+	return pt_sanitize_home_section_order( get_theme_mod( 'pt_home_section_order', array_keys( pt_home_section_labels() ) ) );
+}
+
+function pt_default_home_item_order() {
+	$defaults = array();
+	foreach ( pt_home_item_groups() as $group => $definition ) {
+		$defaults[ $group ] = array_keys( $definition['items'] );
+	}
+
+	return $defaults;
+}
+
+function pt_get_home_item_order() {
+	return pt_sanitize_home_item_order( get_theme_mod( 'pt_home_item_order', pt_default_home_item_order() ) );
+}
+
+function pt_sanitize_home_custom_blocks( $blocks ) {
+	$blocks   = is_array( $blocks ) ? $blocks : array();
+	$sections = array_keys( pt_home_section_labels() );
+	$sanitized = array();
+	$seen_ids  = array();
+
+	foreach ( array_slice( $blocks, 0, 50 ) as $block ) {
+		if ( ! is_array( $block ) ) {
+			continue;
+		}
+
+		$id   = isset( $block['id'] ) && is_string( $block['id'] ) ? sanitize_key( $block['id'] ) : '';
+		$type = isset( $block['type'] ) && is_string( $block['type'] ) ? $block['type'] : '';
+		if ( '' === $id || isset( $seen_ids[ $id ] ) || ! in_array( $type, array( 'text', 'button', 'image', 'html', 'video', 'gallery', 'callout', 'feature_cards', 'divider' ), true ) ) {
+			continue;
+		}
+
+		$section = isset( $block['section'] ) && is_string( $block['section'] ) ? $block['section'] : 'hero';
+		$position = isset( $block['position'] ) && is_string( $block['position'] ) ? $block['position'] : 'after';
+		$width = isset( $block['width'] ) && is_string( $block['width'] ) ? $block['width'] : 'contained';
+		$background = isset( $block['background'] ) && is_string( $block['background'] ) ? $block['background'] : 'transparent';
+		$spacing = isset( $block['spacing'] ) && is_string( $block['spacing'] ) ? $block['spacing'] : 'normal';
+		$align = isset( $block['align'] ) && is_string( $block['align'] ) ? $block['align'] : 'center';
+		$offset_x = isset( $block['offset_x'] ) && is_numeric( $block['offset_x'] ) ? (int) $block['offset_x'] : 0;
+		if ( ! in_array( $section, $sections, true ) ) {
+			$section = 'hero';
+		}
+		if ( ! in_array( $position, array( 'before', 'after' ), true ) ) {
+			$position = 'after';
+		}
+		if ( ! in_array( $width, array( 'contained', 'full-width' ), true ) ) {
+			$width = 'contained';
+		}
+		if ( ! in_array( $background, array( 'transparent', 'surface', 'primary' ), true ) ) {
+			$background = 'transparent';
+		}
+		if ( ! in_array( $spacing, array( 'compact', 'normal', 'spacious' ), true ) ) {
+			$spacing = 'normal';
+		}
+		if ( ! in_array( $align, array( 'left', 'center', 'right' ), true ) ) {
+			$align = 'center';
+		}
+		$offset_x = min( 150, max( -150, $offset_x ) );
+
+		$seen_ids[ $id ] = true;
+		$sanitized[] = array(
+			'id'       => $id,
+			'type'     => $type,
+			'title'    => isset( $block['title'] ) && is_string( $block['title'] ) ? sanitize_text_field( $block['title'] ) : '',
+			'content'  => isset( $block['content'] ) && is_string( $block['content'] ) ? sanitize_textarea_field( $block['content'] ) : '',
+			'html'     => isset( $block['html'] ) && is_string( $block['html'] ) ? wp_kses_post( $block['html'] ) : '',
+			'label'    => isset( $block['label'] ) && is_string( $block['label'] ) ? sanitize_text_field( $block['label'] ) : '',
+			'url'      => isset( $block['url'] ) && is_string( $block['url'] ) ? esc_url_raw( $block['url'], array( 'http', 'https', 'mailto' ) ) : '',
+			'video_url' => isset( $block['video_url'] ) && is_string( $block['video_url'] ) ? esc_url_raw( $block['video_url'], array( 'http', 'https' ) ) : '',
+			'image_url'=> isset( $block['image_url'] ) && is_string( $block['image_url'] ) ? esc_url_raw( $block['image_url'], array( 'http', 'https' ) ) : '',
+			'images'   => isset( $block['images'] ) && is_array( $block['images'] ) ? array_values( array_filter( array_map( function ( $url ) {
+				return is_string( $url ) ? esc_url_raw( trim( $url ), array( 'http', 'https' ) ) : '';
+			}, array_slice( $block['images'], 0, 12 ) ) ) ) : array(),
+			'alt'      => isset( $block['alt'] ) && is_string( $block['alt'] ) ? sanitize_text_field( $block['alt'] ) : '',
+			'variant'  => isset( $block['variant'] ) && is_string( $block['variant'] ) && in_array( $block['variant'], array( 'line', 'space' ), true ) ? $block['variant'] : 'line',
+			'section'  => $section,
+			'position' => $position,
+			'width'    => $width,
+			'background' => $background,
+			'spacing'  => $spacing,
+			'align'    => $align,
+			'offset_x' => $offset_x,
+		);
+	}
+
+	return $sanitized;
+}
+
+function pt_get_home_custom_blocks() {
+	return pt_sanitize_home_custom_blocks( get_theme_mod( 'pt_home_custom_blocks', array() ) );
+}
+
+function pt_sanitize_home_hidden_sections( $hidden_sections ) {
+	$sections = array_keys( pt_home_section_labels() );
+	if ( ! is_array( $hidden_sections ) ) {
+		return array();
+	}
+
+	$sanitized = array();
+	foreach ( $hidden_sections as $section ) {
+		if ( is_string( $section ) ) {
+			$section = sanitize_key( $section );
+			if ( in_array( $section, $sections, true ) ) {
+				$sanitized[] = $section;
+			}
+		}
+	}
+
+	return array_values( array_unique( $sanitized ) );
+}
+
+function pt_get_home_hidden_sections() {
+	return pt_sanitize_home_hidden_sections( get_theme_mod( 'pt_home_hidden_sections', array() ) );
+}
+
+function pt_sanitize_home_widgets_section( $section ) {
+	$sections = array_keys( pt_home_section_labels() );
+	return is_string( $section ) && in_array( $section, $sections, true ) ? $section : 'tutorials';
+}
+
+function pt_sanitize_home_widgets_position( $position ) {
+	return is_string( $position ) && in_array( $position, array( 'before', 'after' ), true ) ? $position : 'after';
+}
+
+function pt_sanitize_home_widgets_width( $width ) {
+	return is_string( $width ) && in_array( $width, array( 'contained', 'full-width' ), true ) ? $width : 'contained';
+}
+
+function pt_sanitize_home_widgets_background( $background ) {
+	if ( ! is_string( $background ) ) {
+		return '#06130F';
+	}
+
+	return sanitize_hex_color( $background ) ? sanitize_hex_color( $background ) : '#06130F';
+}
+
+function pt_sanitize_home_widgets_padding( $padding ) {
+	return min( 120, max( 0, absint( $padding ) ) );
+}
+
+function pt_render_home_widget_container( $section, $position ) {
+	if ( ! is_active_sidebar( 'pt-home-widgets' ) ) {
+		return;
+	}
+
+	$widget_section = pt_sanitize_home_widgets_section( get_theme_mod( 'pt_home_widgets_section', 'tutorials' ) );
+	$widget_position = pt_sanitize_home_widgets_position( get_theme_mod( 'pt_home_widgets_position', 'after' ) );
+	if ( $section !== $widget_section || $position !== $widget_position ) {
+		return;
+	}
+
+	$width      = pt_sanitize_home_widgets_width( get_theme_mod( 'pt_home_widgets_width', 'contained' ) );
+	$background = pt_sanitize_home_widgets_background( get_theme_mod( 'pt_home_widgets_background', '#06130F' ) );
+	$padding    = pt_sanitize_home_widgets_padding( get_theme_mod( 'pt_home_widgets_padding', 24 ) );
+	$style      = 'padding-block:' . $padding . 'px;background-color:' . $background;
+	?>
+	<section class="section pt-home-widgets" aria-label="<?php esc_attr_e( 'Homepage widgets', 'programming-tutorials' ); ?>">
+		<div class="pt-home-widget-container pt-home-widget-container--<?php echo esc_attr( $width ); ?>" style="<?php echo esc_attr( $style ); ?>">
+			<div class="pt-home-widget-grid">
+				<?php dynamic_sidebar( 'pt-home-widgets' ); ?>
+			</div>
+		</div>
+	</section>
+	<?php
+}
+
+add_action( 'customize_register', function ( $wp_customize ) {
+	$wp_customize->add_panel( 'pt_site_builder', array(
+		'title'       => 'Site Builder',
+		'description' => 'Manage homepage content, widgets, layout, and theme colors in one place.',
+		'priority'    => 34,
+	) );
+
+	$wp_customize->add_section( 'pt_homepage_layout', array(
+		'title'    => 'Homepage Layout',
+		'panel'    => 'pt_site_builder',
+		'priority' => 35,
+	) );
+
+	$wp_customize->add_setting( 'pt_home_section_order', array(
+		'default'           => array_keys( pt_home_section_labels() ),
+		'sanitize_callback' => 'pt_sanitize_home_section_order',
+		'transport'         => 'postMessage',
+	) );
+
+	$wp_customize->add_control( new class( $wp_customize, 'pt_home_section_order', array(
+		'label'    => 'Homepage section order',
+		'section'  => 'pt_homepage_layout',
+		'settings' => 'pt_home_section_order',
+	) ) extends WP_Customize_Control {
+		public $type = 'pt_home_section_order';
+
+		public function render_content() {
+			$sections = pt_home_section_labels();
+			$order    = pt_sanitize_home_section_order( $this->value() );
+			?>
+			<span class="customize-control-title"><?php echo esc_html( $this->label ); ?></span>
+			<p>Drag sections to change their order, or use the move buttons.</p>
+			<ol class="pt-home-section-order">
+				<?php foreach ( $order as $section ) : ?>
+					<li class="pt-home-section-order-item" data-section-key="<?php echo esc_attr( $section ); ?>">
+						<button type="button" class="pt-home-section-drag" aria-label="Drag to move <?php echo esc_attr( $sections[ $section ] ); ?>">Move</button>
+						<span><?php echo esc_html( $sections[ $section ] ); ?></span>
+						<span class="pt-home-section-order-actions">
+							<button type="button" class="pt-home-section-move" data-direction="up" aria-label="Move <?php echo esc_attr( $sections[ $section ] ); ?> up">&uarr;</button>
+							<button type="button" class="pt-home-section-move" data-direction="down" aria-label="Move <?php echo esc_attr( $sections[ $section ] ); ?> down">&darr;</button>
+						</span>
+					</li>
+				<?php endforeach; ?>
+			</ol>
+			<?php
+		}
+	} );
+
+	$wp_customize->add_setting( 'pt_home_hidden_sections', array(
+		'default'           => array(),
+		'sanitize_callback' => 'pt_sanitize_home_hidden_sections',
+		'transport'         => 'postMessage',
+	) );
+	$wp_customize->add_control( new class( $wp_customize, 'pt_home_hidden_sections', array(
+		'label'    => 'Show or hide homepage sections',
+		'section'  => 'pt_homepage_layout',
+		'settings' => 'pt_home_hidden_sections',
+	) ) extends WP_Customize_Control {
+		public $type = 'pt_home_hidden_sections';
+
+		public function render_content() {
+			$sections = pt_home_section_labels();
+			$hidden   = pt_sanitize_home_hidden_sections( $this->value() );
+			?>
+			<span class="customize-control-title"><?php echo esc_html( $this->label ); ?></span>
+			<p>Uncheck a section to hide it on the homepage. You can turn it back on any time.</p>
+			<div class="pt-home-section-visibility">
+				<?php foreach ( $sections as $key => $label ) : ?>
+					<label>
+						<input type="checkbox" data-section-visibility="<?php echo esc_attr( $key ); ?>" <?php checked( ! in_array( $key, $hidden, true ) ); ?>>
+						<?php echo esc_html( $label ); ?>
+					</label>
+				<?php endforeach; ?>
+			</div>
+			<?php
+		}
+	} );
+
+	$wp_customize->add_setting( 'pt_home_item_order', array(
+		'default'           => pt_default_home_item_order(),
+		'sanitize_callback' => 'pt_sanitize_home_item_order',
+		'transport'         => 'postMessage',
+	) );
+
+	$wp_customize->add_control( new class( $wp_customize, 'pt_home_item_order', array(
+		'label'    => 'Homepage item order',
+		'section'  => 'pt_homepage_layout',
+		'settings' => 'pt_home_item_order',
+	) ) extends WP_Customize_Control {
+		public $type = 'pt_home_item_order';
+
+		public function render_content() {
+			$groups = pt_home_item_groups();
+			$orders = pt_sanitize_home_item_order( $this->value() );
+			?>
+			<span class="customize-control-title"><?php echo esc_html( $this->label ); ?></span>
+			<p>Arrange blocks and cards within their groups. The page layout remains responsive.</p>
+			<?php foreach ( $groups as $group => $definition ) : ?>
+				<details class="pt-home-layout-group">
+					<summary><?php echo esc_html( $definition['label'] ); ?></summary>
+					<ol class="pt-home-layout-sortable" data-layout-group="<?php echo esc_attr( $group ); ?>">
+						<?php foreach ( $orders[ $group ] as $item ) : ?>
+							<li class="pt-home-layout-item" data-item-key="<?php echo esc_attr( $item ); ?>">
+								<button type="button" class="pt-home-layout-drag" aria-label="Drag to move <?php echo esc_attr( $definition['items'][ $item ] ); ?>">Move</button>
+								<span><?php echo esc_html( $definition['items'][ $item ] ); ?></span>
+								<span class="pt-home-layout-actions">
+									<button type="button" class="pt-home-layout-move" data-direction="up" aria-label="Move <?php echo esc_attr( $definition['items'][ $item ] ); ?> up">&uarr;</button>
+									<button type="button" class="pt-home-layout-move" data-direction="down" aria-label="Move <?php echo esc_attr( $definition['items'][ $item ] ); ?> down">&darr;</button>
+								</span>
+							</li>
+						<?php endforeach; ?>
+					</ol>
+				</details>
+			<?php endforeach; ?>
+			<?php
+		}
+	} );
+
+	$wp_customize->add_setting( 'pt_home_custom_blocks', array(
+		'default'           => array(),
+		'sanitize_callback' => 'pt_sanitize_home_custom_blocks',
+		'transport'         => 'postMessage',
+	) );
+
+	$wp_customize->add_control( new class( $wp_customize, 'pt_home_custom_blocks', array(
+		'label'    => 'Add homepage blocks',
+		'section'  => 'pt_homepage_layout',
+		'settings' => 'pt_home_custom_blocks',
+	) ) extends WP_Customize_Control {
+		public $type = 'pt_home_custom_blocks';
+
+		public function render_content() {
+			?>
+			<span class="customize-control-title"><?php echo esc_html( $this->label ); ?></span>
+			<p>Add content widgets before or after a homepage section. Changes preview immediately; click Publish to save them.</p>
+			<div class="pt-home-custom-block-control">
+				<div class="pt-home-custom-block-add">
+					<button type="button" class="button" data-add-block="text">Add text</button>
+					<button type="button" class="button" data-add-block="button">Add button</button>
+					<button type="button" class="button" data-add-block="image">Add image</button>
+					<button type="button" class="button" data-add-block="html">Add HTML</button>
+					<button type="button" class="button" data-add-block="video">Add video</button>
+					<button type="button" class="button" data-add-block="gallery">Add gallery</button>
+					<button type="button" class="button" data-add-block="callout">Add callout</button>
+					<button type="button" class="button" data-add-block="feature_cards">Add feature cards</button>
+					<button type="button" class="button" data-add-block="divider">Add divider / spacer</button>
+				</div>
+				<ol class="pt-home-custom-block-list"></ol>
+				<div class="pt-home-widget-shortcuts">
+					<p><strong>WordPress widgets and containers</strong><br>Open a widget area to add standard WordPress widgets. Position and style the homepage container in the controls below.</p>
+					<button type="button" class="button" data-open-widget-area="pt-home-widgets">Homepage widgets</button>
+					<button type="button" class="button" data-open-widget-area="pt-page-sidebar">Page sidebar widgets</button>
+					<button type="button" class="button" data-open-widget-area="pt-footer-widgets">Footer widgets</button>
+					<p class="pt-home-widget-shortcuts-error" role="status" hidden></p>
+				</div>
+			</div>
+			<?php
+		}
+	} );
+
+	foreach ( array(
+		'pt_home_widgets_section' => array(
+			'default'           => 'tutorials',
+			'sanitize_callback' => 'pt_sanitize_home_widgets_section',
+			'label'             => 'Place homepage widgets next to',
+			'type'              => 'select',
+			'choices'           => pt_home_section_labels(),
+		),
+		'pt_home_widgets_position' => array(
+			'default'           => 'after',
+			'sanitize_callback' => 'pt_sanitize_home_widgets_position',
+			'label'             => 'Widget position',
+			'type'              => 'select',
+			'choices'           => array(
+				'before' => 'Before section',
+				'after'  => 'After section',
+			),
+		),
+		'pt_home_widgets_width' => array(
+			'default'           => 'contained',
+			'sanitize_callback' => 'pt_sanitize_home_widgets_width',
+			'label'             => 'Widget container width',
+			'type'              => 'select',
+			'choices'           => array(
+				'contained'  => 'Contained',
+				'full-width' => 'Full width',
+			),
+		),
+	) as $setting_id => $setting ) {
+		$wp_customize->add_setting( $setting_id, array(
+			'default'           => $setting['default'],
+			'sanitize_callback' => $setting['sanitize_callback'],
+			'transport'         => 'refresh',
+		) );
+		$wp_customize->add_control( $setting_id, array(
+			'label'   => $setting['label'],
+			'section' => 'pt_homepage_layout',
+			'type'    => $setting['type'],
+			'choices' => $setting['choices'],
+		) );
+	}
+
+	$wp_customize->add_setting( 'pt_home_widgets_background', array(
+		'default'           => '#06130F',
+		'sanitize_callback' => 'pt_sanitize_home_widgets_background',
+		'transport'         => 'refresh',
+	) );
+	$wp_customize->add_control( new WP_Customize_Color_Control(
+		$wp_customize,
+		'pt_home_widgets_background',
+		array(
+			'label'   => 'Widget container background',
+			'section' => 'pt_homepage_layout',
+		)
+	) );
+
+	$wp_customize->add_setting( 'pt_home_widgets_padding', array(
+		'default'           => 24,
+		'sanitize_callback' => 'pt_sanitize_home_widgets_padding',
+		'transport'         => 'refresh',
+	) );
+	$wp_customize->add_control( 'pt_home_widgets_padding', array(
+		'label'       => 'Widget container spacing (px)',
+		'section'     => 'pt_homepage_layout',
+		'type'        => 'number',
+		'input_attrs' => array(
+			'min'  => 0,
+			'max'  => 120,
+			'step' => 4,
+		),
+	) );
+
+	$wp_customize->add_setting( 'pt_home_custom_pages', array(
+		'default'           => array(),
+		'sanitize_callback' => 'pt_sanitize_home_custom_pages',
+		'transport'         => 'postMessage',
+	) );
+
+	$wp_customize->add_control( new class( $wp_customize, 'pt_home_custom_pages', array(
+		'label'    => 'Create pages',
+		'section'  => 'pt_homepage_layout',
+		'settings' => 'pt_home_custom_pages',
+	) ) extends WP_Customize_Control {
+		public $type = 'pt_home_custom_pages';
+
+		public function render_content() {
+			$edit_links = array();
+			foreach ( pt_sanitize_home_custom_pages( $this->value() ) as $page ) {
+				if ( ! empty( $page['page_id'] ) ) {
+					$edit_links[ $page['id'] ] = get_edit_post_link( $page['page_id'], 'raw' );
+				}
+			}
+			?>
+			<span class="customize-control-title"><?php echo esc_html( $this->label ); ?></span>
+			<p>Create real WordPress pages. They appear in the header and footer, where you can reorder them. Click Publish to create new pages.</p>
+			<div class="pt-home-custom-pages-control" data-edit-links="<?php echo esc_attr( wp_json_encode( $edit_links ) ); ?>">
+				<button type="button" class="button" data-add-custom-page>Add page</button>
+				<div class="pt-home-custom-pages-list"></div>
+				<p class="pt-home-custom-pages-error" role="alert" hidden></p>
+			</div>
+			<?php
+		}
+	} );
+
+	$wp_customize->add_section( 'pt_theme_appearance', array(
+		'title'    => 'Theme Appearance',
+		'panel'    => 'pt_site_builder',
+		'priority' => 36,
+	) );
+
+	$wp_customize->add_setting( 'pt_container_layout', array(
+		'default'           => 'full-width',
+		'sanitize_callback' => 'pt_sanitize_container_layout',
+		'transport'         => 'refresh',
+	) );
+	$wp_customize->add_control( 'pt_container_layout', array(
+		'label'   => 'Container layout',
+		'section' => 'pt_theme_appearance',
+		'type'    => 'select',
+		'choices' => array(
+			'full-width' => 'Full width',
+			'contained'  => 'Contained',
+		),
+	) );
+
+	$wp_customize->add_setting( 'pt_container_width', array(
+		'default'           => 1200,
+		'sanitize_callback' => 'pt_sanitize_container_width',
+		'transport'         => 'refresh',
+	) );
+	$wp_customize->add_control( 'pt_container_width', array(
+		'label'       => 'Content width (px)',
+		'section'     => 'pt_theme_appearance',
+		'type'        => 'number',
+		'input_attrs' => array(
+			'min'  => 840,
+			'max'  => 1800,
+			'step' => 10,
+		),
+	) );
+
+	foreach ( array(
+		'pt_color_primary' => array( 'Primary color', '#28B879' ),
+		'pt_color_accent'  => array( 'Accent color', '#7DE2A3' ),
+	) as $setting_id => $color ) {
+		$wp_customize->add_setting( $setting_id, array(
+			'default'           => $color[1],
+			'sanitize_callback' => 'sanitize_hex_color',
+			'transport'         => 'refresh',
+		) );
+		$wp_customize->add_control( new WP_Customize_Color_Control(
+			$wp_customize,
+			$setting_id,
+			array(
+				'label'   => $color[0],
+				'section' => 'pt_theme_appearance',
+			)
+		) );
+	}
+} );
+
+add_action( 'customize_register', function ( $wp_customize ) {
+	foreach ( array( 'pt-home-widgets', 'pt-page-sidebar', 'pt-footer-widgets' ) as $sidebar_id ) {
+		$section = $wp_customize->get_section( 'sidebar-widgets-' . $sidebar_id );
+		if ( $section ) {
+			$section->panel = 'pt_site_builder';
+		}
+	}
+}, 100 );
+
+add_filter( 'body_class', function ( $classes ) {
+	$classes[] = 'pt-layout-' . pt_sanitize_container_layout( get_theme_mod( 'pt_container_layout', 'full-width' ) );
+	return $classes;
+} );
+
+add_action( 'widgets_init', function () {
+	register_sidebar( array(
+		'name'          => 'Homepage Widgets',
+		'id'            => 'pt-home-widgets',
+		'description'   => 'Widgets shown in a customizable container on the homepage.',
+		'before_widget' => '<section id="%1$s" class="widget %2$s">',
+		'after_widget'  => '</section>',
+		'before_title'  => '<h2 class="widget-title">',
+		'after_title'   => '</h2>',
+	) );
+	register_sidebar( array(
+		'name'          => 'Page Sidebar',
+		'id'            => 'pt-page-sidebar',
+		'description'   => 'Widgets shown beside standard pages and posts.',
+		'before_widget' => '<section id="%1$s" class="widget %2$s">',
+		'after_widget'  => '</section>',
+		'before_title'  => '<h2 class="widget-title">',
+		'after_title'   => '</h2>',
+	) );
+	register_sidebar( array(
+		'name'          => 'Footer Widgets',
+		'id'            => 'pt-footer-widgets',
+		'description'   => 'Widgets shown above the footer links.',
+		'before_widget' => '<section id="%1$s" class="widget %2$s">',
+		'after_widget'  => '</section>',
+		'before_title'  => '<h2 class="widget-title">',
+		'after_title'   => '</h2>',
+	) );
+} );
+
+add_action( 'customize_save_after', function ( $wp_customize ) {
+	$changeset_id = $wp_customize->changeset_post_id();
+	if ( ! $changeset_id || 'publish' !== get_post_status( $changeset_id ) ) {
+		return;
+	}
+
+	$pages  = pt_sanitize_home_custom_pages( get_theme_mod( 'pt_home_custom_pages', array() ) );
+	$errors = array();
+	foreach ( $pages as &$page ) {
+		if ( '' === $page['title'] || '' === $page['slug'] ) {
+			$errors[] = 'Each new page needs a title and URL slug.';
+			continue;
+		}
+
+		$page_id = (int) $page['page_id'];
+		$post    = $page_id ? get_post( $page_id ) : null;
+		if ( $post && 'page' === $post->post_type && get_post_meta( $page_id, '_pt_customizer_page_key', true ) === $page['id'] ) {
+			continue;
+		}
+
+		$existing = get_posts( array(
+			'post_type'      => 'page',
+			'post_status'    => 'publish',
+			'meta_key'       => '_pt_customizer_page_key',
+			'meta_value'     => $page['id'],
+			'posts_per_page' => 1,
+			'fields'         => 'ids',
+		) );
+		if ( $existing ) {
+			$page['page_id'] = (int) $existing[0];
+			continue;
+		}
+
+		if ( ! current_user_can( 'edit_pages' ) || ! current_user_can( 'publish_pages' ) ) {
+			$errors[] = sprintf( 'Could not create "%s": your account cannot publish pages.', $page['title'] );
+			continue;
+		}
+
+		$page_id = wp_insert_post( array(
+			'post_type'    => 'page',
+			'post_status'  => 'publish',
+			'post_title'   => $page['title'],
+			'post_name'    => wp_unique_post_slug( $page['slug'], 0, 'publish', 'page', 0 ),
+			'post_content' => $page['content'],
+			'post_author'  => get_current_user_id(),
+		), true );
+
+		if ( is_wp_error( $page_id ) || ! $page_id ) {
+			$message  = is_wp_error( $page_id ) ? $page_id->get_error_message() : 'WordPress did not return a page ID.';
+			$errors[] = sprintf( 'Could not create "%s": %s', $page['title'], $message );
+			continue;
+		}
+
+		$page['page_id'] = (int) $page_id;
+		$page['slug']    = get_post_field( 'post_name', $page_id );
+		update_post_meta( $page_id, '_pt_customizer_page_key', $page['id'] );
+	}
+	unset( $page );
+
+	$pages = pt_sanitize_home_custom_pages( $pages );
+	set_theme_mod( 'pt_home_custom_pages', $pages );
+
+	$edit_links = array();
+	foreach ( $pages as $page ) {
+		if ( ! empty( $page['page_id'] ) ) {
+			$edit_links[ $page['id'] ] = get_edit_post_link( $page['page_id'], 'raw' );
+		}
+	}
+	$GLOBALS['pt_home_custom_pages_save_result'] = array(
+		'pages'     => $pages,
+		'edit_links'=> $edit_links,
+		'errors'    => $errors,
+	);
+}, 10, 1 );
+
+add_filter( 'customize_save_response', function ( $response ) {
+	if ( isset( $GLOBALS['pt_home_custom_pages_save_result'] ) ) {
+		$response['pt_home_custom_pages'] = $GLOBALS['pt_home_custom_pages_save_result'];
+		unset( $GLOBALS['pt_home_custom_pages_save_result'] );
+	}
+	return $response;
+} );
+
+add_action( 'customize_controls_enqueue_scripts', function () {
+	wp_enqueue_style(
+		'pt-customizer-controls',
+		get_theme_file_uri( 'assets/css/customizer-controls.css' ),
+		array(),
+		filemtime( get_theme_file_path( 'assets/css/customizer-controls.css' ) )
+	);
+	wp_enqueue_script(
+		'pt-customizer-controls',
+		get_theme_file_uri( 'assets/js/customizer-controls.js' ),
+		array( 'jquery', 'jquery-ui-sortable', 'customize-controls' ),
+		filemtime( get_theme_file_path( 'assets/js/customizer-controls.js' ) ),
+		true
+	);
+} );
+
+add_action( 'customize_preview_init', function () {
+	wp_enqueue_script(
+		'pt-customizer-preview',
+		get_theme_file_uri( 'assets/js/customizer-preview.js' ),
+		array( 'customize-preview', 'pt-home-layout' ),
+		filemtime( get_theme_file_path( 'assets/js/customizer-preview.js' ) ),
+		true
+	);
+} );
+
 add_action( 'after_setup_theme', function () {
 	add_theme_support( 'title-tag' );
 	add_theme_support( 'post-thumbnails' );
@@ -1922,9 +2917,34 @@ add_action( 'wp_enqueue_scripts', function () {
 	wp_enqueue_style( 'pt-fontawesome', 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css', array(), '6.5.1' );
 	$main_css = get_theme_file_path( 'assets/css/main.css' );
 	wp_enqueue_style( 'pt-main', get_theme_file_uri( 'assets/css/main.css' ), array( 'pt-fonts', 'pt-fontawesome' ), PT_VERSION . '.' . filemtime( $main_css ) );
+	$primary_color = sanitize_hex_color( get_theme_mod( 'pt_color_primary', '#28B879' ) );
+	$accent_color  = sanitize_hex_color( get_theme_mod( 'pt_color_accent', '#7DE2A3' ) );
+	wp_add_inline_style(
+		'pt-main',
+		':root{--pt-container-width:' . pt_sanitize_container_width( get_theme_mod( 'pt_container_width', 1200 ) ) . 'px;--emerald:' . ( $primary_color ? $primary_color : '#28B879' ) . ';--light:' . ( $accent_color ? $accent_color : '#7DE2A3' ) . ';}'
+	);
 
 	// main.js is an ES module that imports its sibling files.
 	wp_enqueue_script( 'pt-main', get_theme_file_uri( 'assets/js/main.js' ), array(), PT_VERSION, true );
+
+	wp_enqueue_script(
+		'pt-home-layout',
+		get_theme_file_uri( 'assets/js/home-layout.js' ),
+		array(),
+		filemtime( get_theme_file_path( 'assets/js/home-layout.js' ) ),
+		true
+	);
+	wp_add_inline_script(
+		'pt-home-layout',
+		'window.PT_HOME_LAYOUT = ' . wp_json_encode( array(
+			'sections' => pt_get_home_section_order(),
+			'items'    => pt_get_home_item_order(),
+			'blocks'   => is_front_page() ? pt_get_home_custom_blocks() : array(),
+			'hiddenSections' => is_front_page() ? pt_get_home_hidden_sections() : array(),
+			'pages'    => pt_get_home_custom_pages(),
+		) ) . ';',
+		'before'
+	);
 
 	// Data the scripts need (loaded before the module runs).
 	wp_add_inline_script(
