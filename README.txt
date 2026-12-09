@@ -12,4 +12,4 @@ NOTES
 - Login / Sign Up use real WordPress accounts (email = username, role = default role).
 - Lesson data (titles, outlines, examples) is still in assets/js/tutorials.js, as in the original.
 - Guide page content is in template-parts/guides/*.php.
-- Social sign-in buttons and the Resources/Follow links in the footer are placeholders, as in the original.
+- The theme includes the built-in tutorial catalogue, customizer page editing, real WordPress login/signup, and the paid-course access workflow.

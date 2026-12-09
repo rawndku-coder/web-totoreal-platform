@@ -6,7 +6,7 @@
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
 // Bump this when theme assets or generated WordPress pages change.
-define( 'PT_VERSION', '1.0.19' );
+define( 'PT_VERSION', '1.0.29' );
 // Bump each policy version when its corresponding policy text changes.
 define( 'PT_TERMS_VERSION', '1' );
 define( 'PT_PRIVACY_POLICY_VERSION', '1' );
@@ -2279,7 +2279,7 @@ function pt_get_home_item_order() {
 	return pt_sanitize_home_item_order( get_theme_mod( 'pt_home_item_order', pt_default_home_item_order() ) );
 }
 
-function pt_sanitize_home_custom_blocks( $blocks ) {
+function pt_sanitize_custom_blocks( $blocks, $allow_page_section = false ) {
 	$blocks   = is_array( $blocks ) ? $blocks : array();
 	$sections = array_keys( pt_home_section_labels() );
 	$sanitized = array();
@@ -2292,7 +2292,7 @@ function pt_sanitize_home_custom_blocks( $blocks ) {
 
 		$id   = isset( $block['id'] ) && is_string( $block['id'] ) ? sanitize_key( $block['id'] ) : '';
 		$type = isset( $block['type'] ) && is_string( $block['type'] ) ? $block['type'] : '';
-		if ( '' === $id || isset( $seen_ids[ $id ] ) || ! in_array( $type, array( 'text', 'button', 'image', 'html', 'video', 'gallery', 'callout', 'feature_cards', 'divider' ), true ) ) {
+		if ( '' === $id || isset( $seen_ids[ $id ] ) || ! in_array( $type, array( 'text', 'button', 'image', 'html', 'video', 'gallery', 'callout', 'feature_cards', 'tutorial_card', 'divider' ), true ) ) {
 			continue;
 		}
 
@@ -2303,7 +2303,18 @@ function pt_sanitize_home_custom_blocks( $blocks ) {
 		$spacing = isset( $block['spacing'] ) && is_string( $block['spacing'] ) ? $block['spacing'] : 'normal';
 		$align = isset( $block['align'] ) && is_string( $block['align'] ) ? $block['align'] : 'center';
 		$offset_x = isset( $block['offset_x'] ) && is_numeric( $block['offset_x'] ) ? (int) $block['offset_x'] : 0;
-		if ( ! in_array( $section, $sections, true ) ) {
+		$language = isset( $block['language'] ) && is_string( $block['language'] ) ? sanitize_key( $block['language'] ) : 'html';
+		$level = isset( $block['level'] ) && is_string( $block['level'] ) ? sanitize_text_field( $block['level'] ) : 'Beginner';
+		$minutes = isset( $block['minutes'] ) && is_numeric( $block['minutes'] ) ? absint( $block['minutes'] ) : 10;
+		$icon = isset( $block['icon'] ) && is_string( $block['icon'] ) ? sanitize_text_field( $block['icon'] ) : 'fa-solid fa-code';
+		if ( ! in_array( $language, array( 'html', 'css', 'javascript', 'python', 'php', 'mysql' ), true ) ) {
+			$language = 'html';
+		}
+		if ( ! in_array( $level, array( 'Beginner', 'Intermediate', 'Advanced' ), true ) ) {
+			$level = 'Beginner';
+		}
+		$minutes = min( 999, max( 1, $minutes ) );
+		if ( ! in_array( $section, $sections, true ) && ( ! $allow_page_section || 'page' !== $section ) ) {
 			$section = 'hero';
 		}
 		if ( ! in_array( $position, array( 'before', 'after' ), true ) ) {
@@ -2346,14 +2357,131 @@ function pt_sanitize_home_custom_blocks( $blocks ) {
 			'spacing'  => $spacing,
 			'align'    => $align,
 			'offset_x' => $offset_x,
+			'language' => $language,
+			'level'    => $level,
+			'minutes'  => $minutes,
+			'icon'     => $icon,
 		);
 	}
 
 	return $sanitized;
 }
 
+function pt_sanitize_home_custom_blocks( $blocks ) {
+	return pt_sanitize_custom_blocks( $blocks );
+}
+
 function pt_get_home_custom_blocks() {
 	return pt_sanitize_home_custom_blocks( get_theme_mod( 'pt_home_custom_blocks', array() ) );
+}
+
+function pt_sanitize_page_custom_blocks( $blocks ) {
+	$blocks = is_array( $blocks ) ? $blocks : array();
+	foreach ( $blocks as &$block ) {
+		if ( is_array( $block ) ) {
+			$block['section'] = 'page';
+		}
+	}
+	unset( $block );
+
+	return pt_sanitize_custom_blocks( $blocks, true );
+}
+
+function pt_get_page_custom_blocks( $page_id ) {
+	$page_id = absint( $page_id );
+	if ( ! $page_id ) {
+		return array();
+	}
+
+	return pt_sanitize_page_custom_blocks( get_theme_mod( 'pt_page_custom_blocks_' . $page_id, array() ) );
+}
+
+function pt_sanitize_page_element_edits( $edits ) {
+	if ( ! is_array( $edits ) ) {
+		return array( 'elements' => array(), 'orders' => array() );
+	}
+
+	$elements = array();
+	$raw_elements = isset( $edits['elements'] ) && is_array( $edits['elements'] ) ? $edits['elements'] : array();
+	foreach ( array_slice( $raw_elements, 0, 1000, true ) as $id => $edit ) {
+		$id = is_string( $id ) ? sanitize_key( $id ) : '';
+		if ( '' === $id || ! is_array( $edit ) ) {
+			continue;
+		}
+
+		$element = array();
+		if ( isset( $edit['text'] ) && is_array( $edit['text'] ) ) {
+			foreach ( array_slice( $edit['text'], 0, 100, true ) as $text_id => $text ) {
+				if ( is_string( $text_id ) && is_string( $text ) ) {
+					$element['text'][ sanitize_key( $text_id ) ] = sanitize_textarea_field( $text );
+				}
+			}
+		}
+		foreach ( array( 'href', 'src' ) as $url_key ) {
+			if ( isset( $edit[ $url_key ] ) && is_string( $edit[ $url_key ] ) ) {
+				$element[ $url_key ] = esc_url_raw( $edit[ $url_key ], array( 'http', 'https', 'mailto', 'tel' ) );
+			}
+		}
+		foreach ( array( 'alt', 'title', 'placeholder', 'value', 'aria-label' ) as $text_key ) {
+			if ( isset( $edit[ $text_key ] ) && is_string( $edit[ $text_key ] ) ) {
+				$element[ $text_key ] = sanitize_text_field( $edit[ $text_key ] );
+			}
+		}
+		if ( isset( $edit['hidden'] ) ) {
+			$element['hidden'] = (bool) $edit['hidden'];
+		}
+		if ( isset( $edit['style'] ) && is_array( $edit['style'] ) ) {
+			$style = array();
+			foreach ( array( 'color', 'background' ) as $color_key ) {
+				if ( isset( $edit['style'][ $color_key ] ) && is_string( $edit['style'][ $color_key ] ) && sanitize_hex_color( $edit['style'][ $color_key ] ) ) {
+					$style[ $color_key ] = sanitize_hex_color( $edit['style'][ $color_key ] );
+				}
+			}
+			foreach ( array( 'font_size' => 96, 'padding' => 120, 'radius' => 100 ) as $number_key => $maximum ) {
+				if ( isset( $edit['style'][ $number_key ] ) && is_numeric( $edit['style'][ $number_key ] ) ) {
+					$style[ $number_key ] = min( $maximum, max( 0, (int) $edit['style'][ $number_key ] ) );
+				}
+			}
+			if ( $style ) {
+				$element['style'] = $style;
+			}
+		}
+		if ( $element ) {
+			$elements[ $id ] = $element;
+		}
+	}
+
+	$orders = array();
+	$raw_orders = isset( $edits['orders'] ) && is_array( $edits['orders'] ) ? $edits['orders'] : array();
+	foreach ( array_slice( $raw_orders, 0, 500, true ) as $parent_id => $order ) {
+		$parent_id = is_string( $parent_id ) ? sanitize_key( $parent_id ) : '';
+		if ( '' === $parent_id || ! is_array( $order ) ) {
+			continue;
+		}
+		$items = array();
+		foreach ( array_slice( $order, 0, 500 ) as $child_id ) {
+			if ( is_string( $child_id ) ) {
+				$child_id = sanitize_key( $child_id );
+				if ( '' !== $child_id && ! in_array( $child_id, $items, true ) ) {
+					$items[] = $child_id;
+				}
+			}
+		}
+		if ( $items ) {
+			$orders[ $parent_id ] = $items;
+		}
+	}
+
+	return array( 'elements' => $elements, 'orders' => $orders );
+}
+
+function pt_get_page_element_edits( $page_id ) {
+	$page_id = absint( $page_id );
+	if ( ! $page_id ) {
+		return array( 'elements' => array(), 'orders' => array() );
+	}
+
+	return pt_sanitize_page_element_edits( get_theme_mod( 'pt_page_element_edits_' . $page_id, array() ) );
 }
 
 function pt_sanitize_home_hidden_sections( $hidden_sections ) {
@@ -2564,7 +2692,7 @@ add_action( 'customize_register', function ( $wp_customize ) {
 		public function render_content() {
 			?>
 			<span class="customize-control-title"><?php echo esc_html( $this->label ); ?></span>
-			<p>Add content widgets before or after a homepage section. Changes preview immediately; click Publish to save them.</p>
+			<p>Add content widgets before or after a homepage section. Drag blocks or use the arrow buttons to reorder them. Paste a page URL into a button link field. Click Publish to save.</p>
 			<div class="pt-home-custom-block-control">
 				<div class="pt-home-custom-block-add">
 					<button type="button" class="button" data-add-block="text">Add text</button>
@@ -2575,6 +2703,7 @@ add_action( 'customize_register', function ( $wp_customize ) {
 					<button type="button" class="button" data-add-block="gallery">Add gallery</button>
 					<button type="button" class="button" data-add-block="callout">Add callout</button>
 					<button type="button" class="button" data-add-block="feature_cards">Add feature cards</button>
+					<button type="button" class="button" data-add-block="tutorial_card">Add tutorial card</button>
 					<button type="button" class="button" data-add-block="divider">Add divider / spacer</button>
 				</div>
 				<ol class="pt-home-custom-block-list"></ol>
@@ -2589,6 +2718,90 @@ add_action( 'customize_register', function ( $wp_customize ) {
 			<?php
 		}
 	} );
+
+	$wp_customize->add_panel( 'pt_page_builder', array(
+		'title'       => 'Page Builder',
+		'description' => 'Add custom content blocks to individual pages.',
+		'priority'    => 36,
+	) );
+	$posts_page_id = absint( get_option( 'page_for_posts' ) );
+	foreach ( get_pages( array(
+		'post_status' => array( 'publish', 'private', 'draft', 'pending', 'future' ),
+		'sort_column' => 'menu_order,post_title',
+	) ) as $page ) {
+		$page_id = absint( $page->ID );
+		if ( ! $page_id || $page_id === $posts_page_id ) {
+			continue;
+		}
+
+		$setting_id = 'pt_page_custom_blocks_' . $page_id;
+		$element_setting_id = 'pt_page_element_edits_' . $page_id;
+		$section_id = 'pt_page_builder_' . $page_id;
+		$wp_customize->add_section( $section_id, array(
+			'title'    => sprintf( 'Edit: %s', get_the_title( $page ) ),
+			'panel'    => 'pt_page_builder',
+			'priority' => 10,
+		) );
+		$wp_customize->add_setting( $setting_id, array(
+			'default'           => pt_get_page_custom_blocks( $page_id ),
+			'sanitize_callback' => 'pt_sanitize_page_custom_blocks',
+			'transport'         => 'postMessage',
+		) );
+		$wp_customize->add_setting( $element_setting_id, array(
+			'default'           => pt_get_page_element_edits( $page_id ),
+			'sanitize_callback' => 'pt_sanitize_page_element_edits',
+			'transport'         => 'postMessage',
+		) );
+		$wp_customize->add_control( new class( $wp_customize, $setting_id, array(
+			'label'           => 'Add content blocks',
+			'section'         => $section_id,
+			'settings'        => $setting_id,
+			'element_setting' => $element_setting_id,
+			'page_id'          => $page_id,
+		) ) extends WP_Customize_Control {
+			public $type = 'pt_page_custom_blocks';
+			public $element_setting = '';
+			public $page_id = 0;
+
+			public function render_content() {
+				?>
+				<span class="customize-control-title"><?php echo esc_html( $this->label ); ?></span>
+				<p>Navigate the preview to this page, then add, edit, reorder, or remove its content blocks. Drag blocks or use the arrow buttons to reorder them. Paste a page URL into a button link field. Click Publish to save.</p>
+				<div class="pt-home-custom-block-control" data-block-setting="<?php echo esc_attr( $this->id ); ?>" data-element-setting="<?php echo esc_attr( $this->element_setting ); ?>" data-page-id="<?php echo esc_attr( $this->page_id ); ?>" data-page-builder="true">
+					<div class="pt-page-existing-editor">
+						<p>Edit existing elements too. Start selection, then click text, links, images, cards, or sections in the header, page content, or footer preview.</p>
+						<button type="button" class="button" data-page-edit-start>Start selecting</button>
+						<button type="button" class="button" data-page-edit-stop disabled>Stop selecting</button>
+						<p class="description" data-page-edit-status role="status">Navigate the preview to this page first.</p>
+						<fieldset data-page-edit-fields hidden>
+							<legend data-page-edit-title>Selected element</legend>
+							<div data-page-edit-text></div>
+							<div data-page-edit-attributes></div>
+							<div data-page-edit-style></div>
+							<label class="pt-home-custom-block-field"><input type="checkbox" data-page-edit-hidden> Hide this element</label>
+							<div class="pt-home-custom-block-actions">
+								<button type="button" class="button button-small" data-page-edit-move="up">Move up</button>
+								<button type="button" class="button button-small" data-page-edit-move="down">Move down</button>
+							</div>
+						</fieldset>
+					</div>
+					<div class="pt-home-custom-block-add">
+						<button type="button" class="button" data-add-block="text">Add text</button>
+						<button type="button" class="button" data-add-block="button">Add button</button>
+						<button type="button" class="button" data-add-block="image">Add image</button>
+						<button type="button" class="button" data-add-block="html">Add HTML</button>
+						<button type="button" class="button" data-add-block="video">Add video</button>
+						<button type="button" class="button" data-add-block="gallery">Add gallery</button>
+						<button type="button" class="button" data-add-block="callout">Add callout</button>
+						<button type="button" class="button" data-add-block="feature_cards">Add feature cards</button>
+						<button type="button" class="button" data-add-block="divider">Add divider / spacer</button>
+					</div>
+					<ol class="pt-home-custom-block-list"></ol>
+				</div>
+				<?php
+			}
+		} );
+	}
 
 	foreach ( array(
 		'pt_home_widgets_section' => array(
@@ -2910,6 +3123,155 @@ add_action( 'after_setup_theme', function () {
 	add_theme_support( 'html5', array( 'search-form', 'comment-form', 'comment-list', 'gallery', 'caption', 'style', 'script' ) );
 	add_theme_support( 'custom-logo' );
 	load_theme_textdomain( 'programming-tutorials', get_template_directory() . '/languages' );
+	register_nav_menus( array(
+		'pt_header_menu' => __( 'Header Menu', 'programming-tutorials' ),
+		'pt_footer_menu' => __( 'Footer Menu', 'programming-tutorials' ),
+	) );
+} );
+
+add_filter( 'nav_menu_css_class', function ( $classes, $item, $args ) {
+	if ( empty( $args->theme_location ) || 'pt_header_menu' !== $args->theme_location || empty( $item->url ) || false === strpos( $item->url, '#' ) ) {
+		return $classes;
+	}
+
+	return array_diff( $classes, array( 'current-menu-item', 'current-menu-ancestor', 'current-menu-parent', 'current_page_item', 'menu-item-home' ) );
+}, 10, 3 );
+
+add_filter( 'nav_menu_link_attributes', function ( $atts, $item, $args ) {
+	if ( ! empty( $args->theme_location ) && 'pt_header_menu' === $args->theme_location && ! empty( $item->url ) && false !== strpos( $item->url, '#' ) ) {
+		unset( $atts['aria-current'] );
+	}
+
+	return $atts;
+}, 10, 3 );
+
+add_filter( 'wp_nav_menu_objects', function ( $items, $args ) {
+	if ( empty( $args->theme_location ) || 'pt_header_menu' !== $args->theme_location ) {
+		return $items;
+	}
+
+	foreach ( $items as $item ) {
+		if ( 0 !== strcasecmp( trim( wp_strip_all_tags( $item->title ) ), 'Courses' ) ) {
+			continue;
+		}
+
+		$item->classes[] = 'pt-courses-menu';
+		$has_children = false;
+		foreach ( $items as $existing_item ) {
+			if ( (int) $existing_item->menu_item_parent === (int) $item->ID ) {
+				$has_children = true;
+				break;
+			}
+		}
+
+		if ( $has_children ) {
+			continue;
+		}
+
+		$course_data = pt_paid_courses();
+		foreach ( pt_guides() as $slug => $label ) {
+			$child = clone $item;
+			$child->ID = -1 * ( 100000 + count( $items ) );
+			$child->db_id = 0;
+			$child->menu_item_parent = $item->ID;
+			$icon = isset( $course_data[ $slug ]['icon'] ) ? $course_data[ $slug ]['icon'] : 'fa-solid fa-code';
+			$child->title = '<i class="' . esc_attr( $icon ) . '" aria-hidden="true"></i><span>' . esc_html( $label ) . '</span>';
+			$child->url = pt_url( 'tutorials/' . $slug );
+			$child->classes = array( 'menu-item', 'menu-item-type-custom', 'menu-item-object-custom' );
+			$child->current = false;
+			$child->current_item_ancestor = false;
+			$child->current_item_parent = false;
+			$items[] = $child;
+		}
+
+		break;
+	}
+
+	return $items;
+}, 10, 2 );
+
+function pt_ensure_default_navigation_menus() {
+	if ( ! current_user_can( 'edit_theme_options' ) ) {
+		return;
+	}
+
+	$locations = get_theme_mod( 'nav_menu_locations', array() );
+	$locations = is_array( $locations ) ? $locations : array();
+	$menus     = array(
+		'pt_header_menu' => array(
+			'name'  => 'Header Menu',
+			'items' => array(
+				array( __( 'Home', 'programming-tutorials' ), pt_url( '' ) ),
+				array( __( 'Courses', 'programming-tutorials' ), pt_url( '' ) . '#languages' ),
+				array( __( 'Tutorials', 'programming-tutorials' ), pt_url( 'tutorials' ) ),
+				array( __( 'Advanced Courses', 'programming-tutorials' ), pt_url( 'advanced-courses' ) ),
+				array( __( 'About', 'programming-tutorials' ), pt_url( '' ) . '#why' ),
+				array( __( 'Our Team', 'programming-tutorials' ), pt_url( '' ) . '#team' ),
+			),
+		),
+		'pt_footer_menu' => array(
+			'name'  => 'Footer Menu',
+			'items' => array(
+				array( __( 'Home', 'programming-tutorials' ), pt_url( '' ) ),
+				array( __( 'Courses', 'programming-tutorials' ), pt_url( '' ) . '#languages' ),
+				array( __( 'Tutorials', 'programming-tutorials' ), pt_url( 'tutorials' ) ),
+				array( __( 'Advanced Courses', 'programming-tutorials' ), pt_url( 'advanced-courses' ) ),
+				array( __( 'FAQs', 'programming-tutorials' ), pt_url( 'faqs' ) ),
+				array( __( 'Contact Us', 'programming-tutorials' ), pt_url( 'contact-us' ) ),
+				array( __( 'Privacy Policy', 'programming-tutorials' ), pt_url( 'privacy-policy' ) ),
+				array( __( 'Terms of Service', 'programming-tutorials' ), pt_url( 'terms-of-service' ) ),
+			),
+		),
+	);
+	$changed   = false;
+
+	foreach ( $menus as $location => $menu_config ) {
+		if ( ! empty( $locations[ $location ] ) && wp_get_nav_menu_object( absint( $locations[ $location ] ) ) ) {
+			continue;
+		}
+
+		$menu = get_term_by( 'name', $menu_config['name'], 'nav_menu' );
+		$created = false;
+		if ( $menu && ! is_wp_error( $menu ) ) {
+			$menu_id = (int) $menu->term_id;
+		} else {
+			$menu_id = wp_create_nav_menu( $menu_config['name'] );
+			if ( is_wp_error( $menu_id ) ) {
+				$GLOBALS['pt_default_menu_errors'][] = $menu_id->get_error_message();
+				continue;
+			}
+			$created = true;
+		}
+
+		if ( $created ) {
+			foreach ( $menu_config['items'] as $item ) {
+				$item_id = wp_update_nav_menu_item( $menu_id, 0, array(
+					'menu-item-title'  => $item[0],
+					'menu-item-url'    => $item[1],
+					'menu-item-status' => 'publish',
+					'menu-item-type'   => 'custom',
+				) );
+				if ( is_wp_error( $item_id ) ) {
+					$GLOBALS['pt_default_menu_errors'][] = $item_id->get_error_message();
+				}
+			}
+		}
+
+		$locations[ $location ] = $menu_id;
+		$changed                = true;
+	}
+
+	if ( $changed ) {
+		set_theme_mod( 'nav_menu_locations', $locations );
+	}
+}
+add_action( 'admin_init', 'pt_ensure_default_navigation_menus' );
+
+add_action( 'admin_notices', function () {
+	if ( empty( $GLOBALS['pt_default_menu_errors'] ) || ! current_user_can( 'edit_theme_options' ) ) {
+		return;
+	}
+	echo '<div class="notice notice-error"><p>' . esc_html__( 'The theme could not create its default navigation menus:', 'programming-tutorials' ) . ' ' . esc_html( implode( ' ', $GLOBALS['pt_default_menu_errors'] ) ) . '</p></div>';
 } );
 
 add_action( 'wp_enqueue_scripts', function () {
@@ -2934,13 +3296,21 @@ add_action( 'wp_enqueue_scripts', function () {
 		filemtime( get_theme_file_path( 'assets/js/home-layout.js' ) ),
 		true
 	);
+	$pt_layout_page_id = is_page() ? absint( get_queried_object_id() ) : 0;
+	$pt_layout_is_home = is_front_page();
+	$pt_page_blocks = pt_get_page_custom_blocks( $pt_layout_page_id );
 	wp_add_inline_script(
 		'pt-home-layout',
 		'window.PT_HOME_LAYOUT = ' . wp_json_encode( array(
 			'sections' => pt_get_home_section_order(),
 			'items'    => pt_get_home_item_order(),
-			'blocks'   => is_front_page() ? pt_get_home_custom_blocks() : array(),
-			'hiddenSections' => is_front_page() ? pt_get_home_hidden_sections() : array(),
+			'blocks'   => array_merge( $pt_layout_is_home ? pt_get_home_custom_blocks() : array(), $pt_page_blocks ),
+			'pageBlocksSetting' => $pt_layout_page_id ? 'pt_page_custom_blocks_' . $pt_layout_page_id : '',
+			'pageElementEdits' => pt_get_page_element_edits( $pt_layout_page_id ),
+			'pageElementSetting' => $pt_layout_page_id ? 'pt_page_element_edits_' . $pt_layout_page_id : '',
+			'pageId' => $pt_layout_page_id,
+			'isFrontPage' => $pt_layout_is_home,
+			'hiddenSections' => $pt_layout_is_home ? pt_get_home_hidden_sections() : array(),
 			'pages'    => pt_get_home_custom_pages(),
 		) ) . ';',
 		'before'

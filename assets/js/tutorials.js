@@ -35,15 +35,6 @@ export function initTutorials() {
   const closeDialog = document.querySelector('#closeLesson');
   const pageSize = 8;
   let visibleLimit = pageSize;
-  let reservedGridHeight = 0;
-
-  // Filtering hides cards. Preserve the grid's current space while the user
-  // is below it so the document cannot shrink and pull their scroll position up.
-  window.addEventListener('scroll', () => {
-    if (window.scrollY > 0 || !reservedGridHeight) return;
-    grid.style.minHeight = '';
-    reservedGridHeight = 0;
-  }, { passive: true });
 
   const params = new URLSearchParams(window.location.search);
   let language = params.get('lang') || 'all';
@@ -65,8 +56,6 @@ export function initTutorials() {
     </article>`).join('');
 
   const applyFilters = () => {
-    const keepScrollPosition = window.scrollY > 0;
-    const previousGridHeight = grid.getBoundingClientRect().height;
     const query = search?.value.trim().toLowerCase() || '';
     const levelValue = level?.value || 'all';
     const sortValue = sort?.value || 'popular';
@@ -89,14 +78,6 @@ export function initTutorials() {
     matches.forEach(card => grid.append(card));
     cards.forEach(card => { card.hidden = !matches.includes(card); });
     matches.forEach((card, index) => { card.hidden = index >= visibleLimit; });
-
-    if (keepScrollPosition) {
-      reservedGridHeight = Math.max(reservedGridHeight, previousGridHeight);
-      grid.style.minHeight = `${reservedGridHeight}px`;
-    } else {
-      reservedGridHeight = 0;
-      grid.style.minHeight = '';
-    }
 
     if (count) count.textContent = `${matches.length} ${matches.length === 1 ? 'lesson' : 'lessons'}`;
     if (empty) empty.hidden = matches.length > 0;

@@ -15,8 +15,8 @@ export function initNavigation() {
     const icon = toggle.querySelector('i');
     icon?.classList.remove('fa-xmark');
     icon?.classList.add('fa-bars');
-    nav.querySelector('.dropdown')?.classList.remove('open');
-    nav.querySelector('.dd-toggle')?.setAttribute('aria-expanded', 'false');
+    nav.querySelectorAll('.dropdown, .pt-courses-menu').forEach(dropdown => dropdown.classList.remove('open'));
+    nav.querySelectorAll('.dd-toggle, .pt-courses-menu > a').forEach(link => link.setAttribute('aria-expanded', 'false'));
   };
 
   toggle.addEventListener('click', () => {
@@ -27,23 +27,15 @@ export function initNavigation() {
     icon?.classList.toggle('fa-bars', !isOpen);
     icon?.classList.toggle('fa-xmark', isOpen);
     if (!isOpen) {
-      nav.querySelector('.dropdown')?.classList.remove('open');
-      nav.querySelector('.dd-toggle')?.setAttribute('aria-expanded', 'false');
+      nav.querySelectorAll('.dropdown, .pt-courses-menu').forEach(dropdown => dropdown.classList.remove('open'));
+      nav.querySelectorAll('.dd-toggle, .pt-courses-menu > a').forEach(link => link.setAttribute('aria-expanded', 'false'));
     }
   });
 
-  const courseToggle = nav.querySelector('.dd-toggle');
-  courseToggle?.setAttribute('aria-expanded', 'false');
-  courseToggle?.addEventListener('click', event => {
-    if (window.innerWidth > 1040) return;
-    event.preventDefault();
-    const dropdown = courseToggle.closest('.dropdown');
-    const isOpen = dropdown?.classList.toggle('open');
-    courseToggle.setAttribute('aria-expanded', String(Boolean(isOpen)));
-  });
-
   nav.querySelectorAll('.menu a:not(.dd-toggle)').forEach(link => {
-    link.addEventListener('click', closeNavigation);
+    if (!link.parentElement?.classList.contains('pt-courses-menu')) {
+      link.addEventListener('click', closeNavigation);
+    }
   });
 
   document.addEventListener('keydown', event => {

@@ -91,6 +91,165 @@
 		});
 	};
 
+	var pageElements = Object.create(null);
+	var pageTextNodes = Object.create(null);
+	var pageTextIds = Object.create(null);
+
+	var indexPageElements = function () {
+		var roots = [
+			{ element: document.querySelector('header'), id: 'header' },
+			{ element: document.querySelector('main'), id: 'main' },
+			{ element: document.querySelector('footer, [role="contentinfo"]'), id: 'footer' }
+		].filter(function (root) {
+			return !!root.element;
+		});
+		if (!roots.length) {
+			return;
+		}
+
+		pageElements = Object.create(null);
+		pageTextNodes = Object.create(null);
+		pageTextIds = Object.create(null);
+		roots.forEach(function (root) {
+			var elements = [root.element].concat(Array.prototype.slice.call(root.element.querySelectorAll('*')));
+			elements.forEach(function (element, elementIndex) {
+				var elementId = 'pt-element-' + root.id + '-' + elementIndex;
+				element.setAttribute('data-pt-page-element', elementId);
+				pageElements[elementId] = element;
+				pageTextIds[elementId] = [];
+			});
+
+			var textIndexes = Object.create(null);
+			var walker = document.createTreeWalker(root.element, 4);
+			var node;
+			while ((node = walker.nextNode())) {
+				if (!node.nodeValue || !node.nodeValue.trim() || !node.parentElement || node.parentElement.closest('script,style,svg')) {
+					continue;
+				}
+				var elementId = node.parentElement.getAttribute('data-pt-page-element');
+				if (!elementId) {
+					continue;
+				}
+				var textIndex = textIndexes[elementId] || 0;
+				var textId = elementId + '-text-' + textIndex;
+				textIndexes[elementId] = textIndex + 1;
+				pageTextNodes[textId] = node;
+				pageTextIds[elementId].push({ id: textId, value: node.nodeValue });
+			}
+		});
+	};
+
+	var applyPageElementEdits = function (edits) {
+		if (!edits || typeof edits !== 'object') {
+			return;
+		}
+
+		var elementEdits = edits.elements && typeof edits.elements === 'object' ? edits.elements : {};
+		Object.keys(elementEdits).forEach(function (elementId) {
+			var element = pageElements[elementId];
+			var edit = elementEdits[elementId];
+			if (!element || !edit || typeof edit !== 'object') {
+				return;
+			}
+
+			if (edit.text && typeof edit.text === 'object') {
+				Object.keys(edit.text).forEach(function (textId) {
+					if (pageTextNodes[textId] && typeof edit.text[textId] === 'string') {
+						pageTextNodes[textId].nodeValue = edit.text[textId];
+						if (pageTextNodes[textId].parentElement && pageTextNodes[textId].parentElement.tagName === 'TEXTAREA') {
+							pageTextNodes[textId].parentElement.value = edit.text[textId];
+						}
+					}
+				});
+			}
+			['href', 'src', 'alt', 'title', 'placeholder', 'value', 'aria-label'].forEach(function (attribute) {
+				if (typeof edit[attribute] !== 'string') {
+					return;
+				}
+				if (edit[attribute]) {
+					element.setAttribute(attribute, edit[attribute]);
+					if (attribute === 'value' && 'value' in element) {
+						element.value = edit[attribute];
+					}
+				} else {
+					element.removeAttribute(attribute);
+					if (attribute === 'value' && 'value' in element) {
+						element.value = '';
+					}
+				}
+			});
+			if (typeof edit.hidden === 'boolean') {
+				element.hidden = edit.hidden;
+			}
+
+			var style = edit.style && typeof edit.style === 'object' ? edit.style : {};
+			element.style.removeProperty('color');
+			element.style.removeProperty('background-color');
+			element.style.removeProperty('font-size');
+			element.style.removeProperty('padding');
+			element.style.removeProperty('border-radius');
+			if (typeof style.color === 'string') {
+				element.style.color = style.color;
+			}
+			if (typeof style.background === 'string') {
+				element.style.backgroundColor = style.background;
+			}
+			if (typeof style.font_size === 'number' && style.font_size > 0) {
+				element.style.fontSize = style.font_size + 'px';
+			}
+			if (typeof style.padding === 'number') {
+				element.style.padding = style.padding + 'px';
+			}
+			if (typeof style.radius === 'number') {
+				element.style.borderRadius = style.radius + 'px';
+			}
+		});
+
+		var orders = edits.orders && typeof edits.orders === 'object' ? edits.orders : {};
+		Object.keys(orders).forEach(function (parentId) {
+			var parent = pageElements[parentId];
+			var order = orders[parentId];
+			if (!parent || !Array.isArray(order)) {
+				return;
+			}
+			var children = Array.prototype.slice.call(parent.children);
+			var byId = Object.create(null);
+			var indexedChildren = [];
+			children.forEach(function (child) {
+				var childId = child.getAttribute('data-pt-page-element');
+				if (childId) {
+					byId[childId] = child;
+					indexedChildren.push(child);
+				}
+			});
+			var reordered = [];
+			var moved = Object.create(null);
+			order.forEach(function (childId) {
+				if (byId[childId] && !moved[childId]) {
+					reordered.push(byId[childId]);
+					moved[childId] = true;
+				}
+			});
+			indexedChildren.forEach(function (child) {
+				var childId = child.getAttribute('data-pt-page-element');
+				if (childId && !moved[childId]) {
+					reordered.push(child);
+				}
+			});
+			var placeholders = [];
+			children.forEach(function (child) {
+				if (child.hasAttribute('data-pt-page-element')) {
+					var placeholder = document.createComment('');
+					parent.replaceChild(placeholder, child);
+					placeholders.push(placeholder);
+				}
+			});
+			placeholders.forEach(function (placeholder, index) {
+				parent.replaceChild(reordered[index], placeholder);
+			});
+		});
+	};
+
 	var createVideoFrame = function (url, title) {
 		var parsed;
 		try {
@@ -285,6 +444,73 @@
 				featureGrid.appendChild(card);
 			});
 			container.appendChild(featureGrid);
+		} else if (block.type === 'tutorial_card') {
+			if (!block.title) {
+				return null;
+			}
+			var languageLabels = {
+				html: 'HTML',
+				css: 'CSS',
+				javascript: 'JavaScript',
+				python: 'Python',
+				php: 'PHP',
+				mysql: 'MySQL'
+			};
+			var language = languageLabels[block.language] ? block.language : 'html';
+			var level = /^(Intermediate|Advanced)$/.test(block.level) ? block.level : 'Beginner';
+			var minutes = Number(block.minutes);
+			minutes = Number.isFinite(minutes) ? Math.max(1, Math.min(999, Math.round(minutes))) : 10;
+			var card = document.createElement('article');
+			card.className = 'card lesson-card pt-home-tutorial-card';
+			var cover = document.createElement('div');
+			cover.className = 'lesson-cover lesson-cover-' + language;
+			var icon = document.createElement('span');
+			icon.className = 'lesson-icon';
+			var iconElement = document.createElement('i');
+			iconElement.className = block.icon || 'fa-solid fa-code';
+			iconElement.setAttribute('aria-hidden', 'true');
+			icon.appendChild(iconElement);
+			var badge = document.createElement('span');
+			badge.className = 'badge' + (level === 'Advanced' ? ' gold' : '');
+			badge.textContent = level;
+			var code = document.createElement('span');
+			code.className = 'lesson-code';
+			code.textContent = languageLabels[language];
+			cover.append(icon, badge, code);
+			var cardBody = document.createElement('div');
+			cardBody.className = 'card-body';
+			var meta = document.createElement('div');
+			meta.className = 'lesson-meta';
+			var languageMeta = document.createElement('span');
+			languageMeta.textContent = languageLabels[language];
+			var durationMeta = document.createElement('span');
+			var clock = document.createElement('i');
+			clock.className = 'fa-regular fa-clock';
+			clock.setAttribute('aria-hidden', 'true');
+			durationMeta.append(clock, document.createTextNode(' ' + minutes + ' min'));
+			meta.append(languageMeta, durationMeta);
+			var cardTitle = document.createElement('h3');
+			cardTitle.textContent = block.title;
+			var summary = document.createElement('p');
+			summary.textContent = block.content || '';
+			var foot = document.createElement('div');
+			foot.className = 'lesson-foot';
+			var levelMeta = document.createElement('span');
+			var signal = document.createElement('i');
+			signal.className = 'fa-solid fa-signal';
+			signal.setAttribute('aria-hidden', 'true');
+			levelMeta.append(signal, document.createTextNode(' ' + level));
+			foot.appendChild(levelMeta);
+			if (block.url && /^(https?:|#|\/|\.\.?\/)/i.test(block.url)) {
+				var guideLink = document.createElement('a');
+				guideLink.className = 'lesson-guide';
+				guideLink.href = block.url;
+				guideLink.textContent = 'Guide';
+				foot.appendChild(guideLink);
+			}
+			cardBody.append(meta, cardTitle, summary, foot);
+			card.append(cover, cardBody);
+			container.appendChild(card);
 		} else if (block.type === 'divider') {
 			if (block.variant === 'space') {
 				section.classList.add('pt-home-custom-block--spacer');
@@ -302,7 +528,7 @@
 
 	var renderCustomBlocks = function (blocks) {
 		var main = document.querySelector('main');
-		if (!main || !main.querySelector('[data-home-section]')) {
+		if (!main) {
 			return;
 		}
 
@@ -313,14 +539,29 @@
 			return;
 		}
 
+		var pageBeforeTarget = main.firstChild;
 		var afterTargets = Object.create(null);
 		blocks.forEach(function (block) {
 			if (!block || typeof block.section !== 'string' || !/^(before|after)$/.test(block.position)) {
 				return;
 			}
-			var target = main.querySelector('[data-home-section="' + block.section + '"]');
+			var pageBlock = block.section === 'page';
+			var target = pageBlock ? null : main.querySelector('[data-home-section="' + block.section + '"]');
 			var element = createCustomBlock(block);
-			if (!target || !element) {
+			if (!element) {
+				return;
+			}
+
+			if (pageBlock) {
+				if (block.position === 'before') {
+					main.insertBefore(element, pageBeforeTarget);
+				} else {
+					main.appendChild(element);
+				}
+				return;
+			}
+
+			if (!target) {
 				return;
 			}
 
@@ -339,6 +580,12 @@
 	var renderCustomPages = function (pages) {
 		var header = document.querySelector('[data-home-layout="header-nav"]');
 		var footer = document.querySelector('[data-home-layout="footer-quick-links"]');
+		if (header && header.hasAttribute('data-native-menu')) {
+			header = null;
+		}
+		if (footer && footer.hasAttribute('data-native-menu')) {
+			footer = null;
+		}
 		var containers = [header, footer];
 
 		containers.forEach(function (container) {
@@ -410,8 +657,23 @@
 		Array.prototype.forEach.call(document.querySelectorAll('main [data-home-section]'), function (section) {
 			section.hidden = hiddenSections.indexOf(section.getAttribute('data-home-section')) !== -1;
 		});
+		applyPageElementEdits(layout.pageElementEdits);
 	};
 
-	window.PTHomeLayout = { apply: apply };
+	indexPageElements();
+	window.PTHomeLayout = {
+		apply: apply,
+		getPageElement: function (id) {
+			return pageElements[id] || null;
+		},
+		getPageElementText: function (id) {
+			return (pageTextIds[id] || []).map(function (item) {
+				return {
+					id: item.id,
+					value: pageTextNodes[item.id] ? pageTextNodes[item.id].nodeValue : item.value
+				};
+			});
+		}
+	};
 	apply(window.PT_HOME_LAYOUT);
 })(window, document);

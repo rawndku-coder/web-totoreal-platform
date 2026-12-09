@@ -2,6 +2,26 @@ export function initAnimations() {
   const year = document.querySelector('#year');
   if (year) year.textContent = new Date().getFullYear();
 
+  const readingProgress = document.querySelector('#readingProgress');
+  if (readingProgress) {
+    const progressBar = readingProgress.querySelector('span');
+    let progressFrame = 0;
+    const updateReadingProgress = () => {
+      progressFrame = 0;
+      const scrollable = document.documentElement.scrollHeight - window.innerHeight;
+      const progress = scrollable > 0 ? Math.min(1, Math.max(0, window.scrollY / scrollable)) : 1;
+      progressBar.style.transform = `scaleX(${progress})`;
+      readingProgress.setAttribute('aria-valuenow', String(Math.round(progress * 100)));
+    };
+    const queueReadingProgress = () => {
+      if (progressFrame) return;
+      progressFrame = requestAnimationFrame(updateReadingProgress);
+    };
+    window.addEventListener('scroll', queueReadingProgress, { passive: true });
+    window.addEventListener('resize', queueReadingProgress, { passive: true });
+    updateReadingProgress();
+  }
+
   const menuLinks = [...document.querySelectorAll('.menu > a, .dd-toggle')]
     .filter(link => link.hash);
 

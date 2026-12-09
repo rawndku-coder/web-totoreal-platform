@@ -109,10 +109,43 @@
 }
 
 .pt-home-custom-block-remove {
-	margin-left: auto !important;
+	margin-left: 0 !important;
+}
+
+.pt-home-custom-block-actions {
+	display: inline-flex;
+	gap: 4px;
+	margin-left: auto;
 }
 
 .pt-home-custom-block-fields {
+	display: grid;
+	gap: 8px;
+}
+
+.pt-page-existing-editor {
+	margin-bottom: 14px;
+	padding: 10px;
+	border: 1px solid #c3c4c7;
+	background: #fff;
+}
+
+.pt-page-existing-editor fieldset {
+	display: grid;
+	gap: 8px;
+	min-width: 0;
+	margin: 10px 0 0;
+	padding: 10px;
+	border: 1px solid #dcdcde;
+}
+
+.pt-page-existing-editor legend {
+	font-weight: 600;
+}
+
+.pt-page-existing-editor [data-page-edit-text],
+.pt-page-existing-editor [data-page-edit-attributes],
+.pt-page-existing-editor [data-page-edit-style] {
 	display: grid;
 	gap: 8px;
 }

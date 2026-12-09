@@ -10,15 +10,10 @@
 		var itemLists = $('.pt-home-layout-sortable');
 		var sectionSetting = customize('pt_home_section_order');
 		var itemSetting = customize('pt_home_item_order');
-		var customBlocksSetting = customize('pt_home_custom_blocks');
 		var customPagesSetting = customize('pt_home_custom_pages');
-		var customBlockControl = $('.pt-home-custom-block-control');
-		var customBlockList = customBlockControl.find('.pt-home-custom-block-list');
 		var customPagesControl = $('.pt-home-custom-pages-control');
 		var customPagesList = customPagesControl.find('.pt-home-custom-pages-list');
 		var customPagesError = customPagesControl.find('.pt-home-custom-pages-error');
-		var widgetShortcuts = customBlockControl.find('.pt-home-widget-shortcuts');
-		var widgetShortcutsError = widgetShortcuts.find('.pt-home-widget-shortcuts-error');
 		var visibilitySetting = customize('pt_home_hidden_sections');
 		var visibilityControl = $('.pt-home-section-visibility');
 		var sections = {
@@ -29,10 +24,8 @@
 			why: 'Why Choose Us',
 			team: 'Team'
 		};
-		var blocks = customBlocksSetting ? customBlocksSetting.get() : [];
 		var pages = customPagesSetting ? customPagesSetting.get() : [];
 		var editLinks = JSON.parse(customPagesControl.attr('data-edit-links') || '{}');
-		var nextBlockId = 1;
 		var nextPageId = 1;
 
 		var readOrder = function ($list, attribute) {
@@ -92,10 +85,25 @@
 			return $label.append($input, $output);
 		};
 
+		var initializeCustomBlockControl = function (customBlockControl) {
+			var settingName = customBlockControl.attr('data-block-setting') || 'pt_home_custom_blocks';
+			var customBlocksSetting = customize(settingName);
+			var customBlockList = customBlockControl.find('.pt-home-custom-block-list');
+			var widgetShortcuts = customBlockControl.find('.pt-home-widget-shortcuts');
+			var widgetShortcutsError = widgetShortcuts.find('.pt-home-widget-shortcuts-error');
+			var pageBuilder = customBlockControl.attr('data-page-builder') === 'true';
+			var blockSections = pageBuilder ? { page: 'Page content' } : sections;
+			var blocks = customBlocksSetting ? customBlocksSetting.get() : [];
+			var nextBlockId = 1;
+
+			if (!customBlocksSetting || !customBlockList.length) {
+				return;
+			}
+
 		var renderCustomBlocks = function () {
 			customBlockList.empty();
 
-			blocks.forEach(function (block) {
+			blocks.forEach(function (block, index) {
 				var $item = $('<li class="pt-home-custom-block-item">').attr('data-block-id', block.id);
 				var $heading = $('<div class="pt-home-custom-block-heading">');
 				var $drag = $('<button type="button" class="pt-home-custom-block-drag" aria-label="Drag to reorder">').text('Move');
@@ -108,13 +116,20 @@
 					gallery: 'Gallery',
 					callout: 'Callout',
 					feature_cards: 'Feature cards',
+					tutorial_card: 'Tutorial card',
 					divider: 'Divider / spacer'
 				};
 				var $title = $('<strong>').text(labels[block.type] || 'Widget');
+				var $actions = $('<span class="pt-home-custom-block-actions">');
+				var $moveUp = $('<button type="button" class="button button-small pt-home-custom-block-move" data-block-direction="up" aria-label="Move block up">').text('\u2191');
+				var $moveDown = $('<button type="button" class="button button-small pt-home-custom-block-move" data-block-direction="down" aria-label="Move block down">').text('\u2193');
 				var $remove = $('<button type="button" class="button-link-delete pt-home-custom-block-remove">').text('Remove');
 				var $fields = $('<div class="pt-home-custom-block-fields">');
 
-				$heading.append($drag, $title, $remove);
+				$moveUp.prop('disabled', index === 0);
+				$moveDown.prop('disabled', index === blocks.length - 1);
+				$actions.append($moveUp, $moveDown);
+				$heading.append($drag, $title, $actions, $remove);
 				if (block.type === 'text') {
 					$fields.append(field('Heading', 'title', block.title));
 					$fields.append(field('Text', 'content', block.content, true));
@@ -139,6 +154,25 @@
 				} else if (block.type === 'feature_cards') {
 					$fields.append(field('Section heading', 'title', block.title));
 					$fields.append(field('Features (one per line: title | description)', 'content', block.content, true));
+				} else if (block.type === 'tutorial_card') {
+					$fields.append(field('Tutorial title', 'title', block.title));
+					$fields.append(field('Summary', 'content', block.content, true));
+					$fields.append(selectField('Language', 'language', block.language || 'html', {
+						html: 'HTML',
+						css: 'CSS',
+						javascript: 'JavaScript',
+						python: 'Python',
+						php: 'PHP',
+						mysql: 'MySQL'
+					}));
+					$fields.append(selectField('Level', 'level', block.level || 'Beginner', {
+						Beginner: 'Beginner',
+						Intermediate: 'Intermediate',
+						Advanced: 'Advanced'
+					}));
+					$fields.append(field('Duration (minutes)', 'minutes', block.minutes || 10));
+					$fields.append(field('Font Awesome icon classes', 'icon', block.icon || 'fa-solid fa-code'));
+					$fields.append(field('Guide or lesson link', 'url', block.url));
 				} else if (block.type === 'divider') {
 					$fields.append(selectField('Divider style', 'variant', block.variant || 'line', {
 						line: 'Line',
@@ -166,10 +200,12 @@
 					right: 'Right'
 				}));
 				$fields.append(rangeField('Fine left / right adjustment', 'offset_x', Number(block.offset_x) || 0, -150, 150, 5));
-				$fields.append(selectField('Place next to section', 'section', block.section, sections));
+				if (!pageBuilder) {
+					$fields.append(selectField('Place next to section', 'section', block.section, blockSections));
+				}
 				$fields.append(selectField('Position', 'position', block.position, {
-					before: 'Before section',
-					after: 'After section'
+					before: pageBuilder ? 'Before page content' : 'Before section',
+					after: pageBuilder ? 'After page content' : 'After section'
 				}));
 				$item.append($heading, $fields);
 				customBlockList.append($item);
@@ -182,6 +218,316 @@
 			}
 		};
 
+			customBlockControl.on('click', '[data-add-block]', function () {
+				var type = $(this).attr('data-add-block');
+				if (!/^(text|button|image|html|video|gallery|callout|feature_cards|tutorial_card|divider)$/.test(type)) {
+					return;
+				}
+
+				var block = {
+					id: 'custom-block-' + Date.now() + '-' + nextBlockId,
+					type: type,
+					title: /^(text|callout|feature_cards|tutorial_card)$/.test(type) ? (type === 'tutorial_card' ? 'New tutorial' : 'New heading') : '',
+					content: type === 'text' ? 'Add your text here.' : type === 'callout' ? 'Add your message here.' : type === 'feature_cards' ? 'Easy to use | A clear and simple experience' : type === 'tutorial_card' ? 'Add a short tutorial summary.' : '',
+					label: /^(button|callout)$/.test(type) ? 'Learn more' : '',
+					url: /^(button|callout)$/.test(type) ? (pageBuilder ? '/' : '#languages') : '',
+					video_url: '',
+					image_url: '',
+					images: [],
+					images_text: '',
+					alt: '',
+					html: type === 'html' ? '<p>Add your HTML here.</p>' : '',
+					variant: 'line',
+					section: pageBuilder ? 'page' : 'hero',
+					position: 'after',
+					width: 'contained',
+					background: 'transparent',
+					spacing: 'normal',
+					align: 'center',
+					offset_x: 0,
+					language: 'html',
+					level: 'Beginner',
+					minutes: 10,
+					icon: 'fa-solid fa-code'
+				};
+				nextBlockId += 1;
+				blocks.push(block);
+				renderCustomBlocks();
+				saveCustomBlocks();
+			});
+
+			widgetShortcuts.on('click', '[data-open-widget-area]', function () {
+				var area = $(this).attr('data-open-widget-area');
+				var widgetSection = customize.section('sidebar-widgets-' + area);
+				if (widgetSection) {
+					widgetShortcutsError.empty().prop('hidden', true);
+					widgetSection.focus();
+					return;
+				}
+
+				widgetShortcutsError.text('This widget area is unavailable. Reload the Customizer and try again.').prop('hidden', false);
+			});
+
+			customBlockControl.on('input change', '[data-block-field]', function () {
+				var $item = $(this).closest('[data-block-id]');
+				var id = $item.attr('data-block-id');
+				var key = $(this).attr('data-block-field');
+				var block = blocks.find(function (candidate) {
+					return candidate.id === id;
+				});
+
+				if (block && key === 'images_text') {
+					block.images_text = $(this).val();
+					block.images = block.images_text.split(/\r?\n/).map(function (url) {
+						return url.trim();
+					}).filter(Boolean).slice(0, 12);
+					saveCustomBlocks();
+				} else if (block && Object.prototype.hasOwnProperty.call(block, key)) {
+					block[key] = $(this).val();
+					saveCustomBlocks();
+				}
+			});
+
+			customBlockControl.on('click', '.pt-home-custom-block-remove', function () {
+				var id = $(this).closest('[data-block-id]').attr('data-block-id');
+				blocks = blocks.filter(function (block) {
+					return block.id !== id;
+				});
+				renderCustomBlocks();
+				saveCustomBlocks();
+			});
+
+			customBlockControl.on('click', '.pt-home-custom-block-move', function () {
+				var $item = $(this).closest('[data-block-id]');
+				var $target = $(this).attr('data-block-direction') === 'up' ? $item.prev() : $item.next();
+				if (!$target.length) {
+					return;
+				}
+
+				if ($(this).attr('data-block-direction') === 'up') {
+					$item.insertBefore($target);
+				} else {
+					$item.insertAfter($target);
+				}
+				blocks = readOrder(customBlockList, 'data-block-id').map(function (id) {
+					return blocks.find(function (block) {
+						return block.id === id;
+					});
+				}).filter(Boolean);
+				saveCustomBlocks();
+				renderCustomBlocks();
+			});
+
+			customBlockList.sortable({
+				axis: 'y',
+				handle: '.pt-home-custom-block-drag',
+				update: function () {
+					var order = readOrder(customBlockList, 'data-block-id');
+					blocks = order.map(function (id) {
+						return blocks.find(function (block) {
+							return block.id === id;
+						});
+					}).filter(Boolean);
+					saveCustomBlocks();
+					renderCustomBlocks();
+				}
+			});
+			renderCustomBlocks();
+		};
+
+		$('.pt-home-custom-block-control').each(function () {
+			initializeCustomBlockControl($(this));
+		});
+
+		var initializePageExistingEditor = function ($control) {
+			var pageId = Number($control.attr('data-page-id'));
+			var settingName = $control.attr('data-element-setting');
+			var setting = settingName ? customize(settingName) : null;
+			var $editor = $control.find('.pt-page-existing-editor');
+			var $status = $editor.find('[data-page-edit-status]');
+			var $fields = $editor.find('[data-page-edit-fields]');
+			var $textFields = $editor.find('[data-page-edit-text]');
+			var $attributes = $editor.find('[data-page-edit-attributes]');
+			var $styles = $editor.find('[data-page-edit-style]');
+			var selected = null;
+			var active = false;
+
+			if (!pageId || !setting || !$editor.length) {
+				return;
+			}
+
+			var readEdits = function () {
+				var value = setting.get() || {};
+				return {
+					elements: $.extend(true, {}, value.elements || {}),
+					orders: $.extend(true, {}, value.orders || {})
+				};
+			};
+
+			var saveField = function (elementId, fieldName, value) {
+				var edits = readEdits();
+				edits.elements[elementId] = edits.elements[elementId] || {};
+				edits.elements[elementId][fieldName] = value;
+				setting.set(edits);
+			};
+
+			var makeField = function ($container, label, key, value, type, textId) {
+				var $label = $('<label class="pt-home-custom-block-field">').text(label);
+				var $input = type === 'textarea' ? $('<textarea>') : $('<input>').attr('type', type || 'text');
+				$input.attr('data-existing-field', key);
+				if (textId) {
+					$input.attr('data-existing-text-id', textId);
+				}
+				if (type === 'color') {
+					$input.val(/^#[0-9a-f]{6}$/i.test(value || '') ? value : '#ffffff');
+				} else {
+					$input.val(value == null ? '' : value);
+				}
+				$container.append($label.append($input));
+				return $input;
+			};
+
+			var renderSelection = function (element) {
+				selected = element;
+				$textFields.empty();
+				$attributes.empty();
+				$styles.empty();
+				$fields.prop('hidden', false);
+				$editor.find('[data-page-edit-title]').text('Selected ' + element.tag + (element.label ? ': ' + element.label : ''));
+
+				(element.textNodes || []).forEach(function (item, index) {
+					makeField($textFields, 'Text ' + (index + 1), 'text', item.value, 'textarea', item.id);
+				});
+				if (element.href !== null) {
+					makeField($attributes, 'Link URL', 'href', element.href, 'url');
+				}
+				if (element.src !== null) {
+					makeField($attributes, 'Image URL', 'src', element.src, 'url');
+				}
+				if (element.alt !== null || element.tag === 'img') {
+					makeField($attributes, 'Image description (alt text)', 'alt', element.alt, 'text');
+				}
+				if (element.title !== null) {
+					makeField($attributes, 'Title attribute', 'title', element.title, 'text');
+				}
+				if (element.placeholder !== null || element.tag === 'input' || element.tag === 'textarea') {
+					makeField($attributes, 'Placeholder', 'placeholder', element.placeholder, 'text');
+				}
+				if (element.value !== null) {
+					makeField($attributes, 'Field value', 'value', element.value, 'text');
+				}
+				if (element.ariaLabel !== null) {
+					makeField($attributes, 'Accessible label', 'aria-label', element.ariaLabel, 'text');
+				}
+				['color', 'background'].forEach(function (key) {
+					makeField($styles, key === 'color' ? 'Text color' : 'Background color', key, element.style && element.style[key], 'color');
+				});
+				[
+					{ key: 'font_size', label: 'Font size (px)', min: 0, max: 96 },
+					{ key: 'padding', label: 'Padding (px)', min: 0, max: 120 },
+					{ key: 'radius', label: 'Corner radius (px)', min: 0, max: 100 }
+				].forEach(function (field) {
+					var $input = makeField($styles, field.label, field.key, element.style && element.style[field.key], 'number');
+					$input.attr({ min: field.min, max: field.max, step: 1 });
+				});
+				var $resetStyles = $('<button type="button" class="button button-small">').text('Reset style overrides');
+				$styles.append($resetStyles);
+				$resetStyles.on('click', function () {
+					var edits = readEdits();
+					if (edits.elements[element.id]) {
+						delete edits.elements[element.id].style;
+						setting.set(edits);
+					}
+				});
+
+				$editor.find('[data-page-edit-hidden]').prop('checked', !!element.hidden);
+				$editor.find('[data-page-edit-hidden]').prop('disabled', element.tag === 'main');
+				$editor.find('[data-page-edit-move="up"]').prop('disabled', !element.canMove || (element.siblings || []).indexOf(element.id) <= 0);
+				$editor.find('[data-page-edit-move="down"]').prop('disabled', !element.canMove || (element.siblings || []).indexOf(element.id) === (element.siblings || []).length - 1);
+				$status.text('Edit the selected element here. Changes appear in the preview and are saved when you Publish.');
+			};
+
+			$editor.on('input change', '[data-existing-field]', function () {
+				if (!selected) {
+					return;
+				}
+				var $input = $(this);
+				var key = $input.attr('data-existing-field');
+				var value = $input.val();
+				if (key === 'text') {
+					var edits = readEdits();
+					edits.elements[selected.id] = edits.elements[selected.id] || {};
+					edits.elements[selected.id].text = edits.elements[selected.id].text || {};
+					edits.elements[selected.id].text[$input.attr('data-existing-text-id')] = value;
+					setting.set(edits);
+				} else if (['color', 'background', 'font_size', 'padding', 'radius'].indexOf(key) !== -1) {
+					var styleEdits = readEdits();
+					styleEdits.elements[selected.id] = styleEdits.elements[selected.id] || {};
+					styleEdits.elements[selected.id].style = styleEdits.elements[selected.id].style || {};
+					styleEdits.elements[selected.id].style[key] = key === 'font_size' || key === 'padding' || key === 'radius' ? Number(value) : value;
+					setting.set(styleEdits);
+				} else {
+					saveField(selected.id, key, value);
+				}
+			});
+
+			$editor.on('change', '[data-page-edit-hidden]', function () {
+				if (selected) {
+					saveField(selected.id, 'hidden', this.checked);
+				}
+			});
+
+			$editor.on('click', '[data-page-edit-move]', function () {
+				if (!selected || !selected.canMove || !selected.parentId) {
+					return;
+				}
+				var order = selected.siblings.slice();
+				var index = order.indexOf(selected.id);
+				var nextIndex = index + ($(this).attr('data-page-edit-move') === 'up' ? -1 : 1);
+				if (index < 0 || nextIndex < 0 || nextIndex >= order.length) {
+					return;
+				}
+				var moved = order[index];
+				order[index] = order[nextIndex];
+				order[nextIndex] = moved;
+				var edits = readEdits();
+				edits.orders[selected.parentId] = order;
+				setting.set(edits);
+				selected.siblings = order;
+				$editor.find('[data-page-edit-move="up"]').prop('disabled', index + (nextIndex < index ? -1 : 1) <= 0);
+				$editor.find('[data-page-edit-move="down"]').prop('disabled', index + (nextIndex > index ? 1 : -1) >= order.length - 1);
+				$status.text('Element moved. The preview shows its new position.');
+			});
+
+			var sendMode = function (enabled) {
+				active = enabled;
+				selected = null;
+				$fields.prop('hidden', true);
+				$editor.find('[data-page-edit-start]').prop('disabled', enabled);
+				$editor.find('[data-page-edit-stop]').prop('disabled', !enabled);
+				$status.text(enabled ? 'Click an existing element in the preview to edit it.' : 'Navigate the preview to this page, then start selecting.');
+				if (customize.previewer) {
+					customize.previewer.send('pt-page-edit-mode', { pageId: pageId, enabled: enabled });
+				}
+			};
+
+			$editor.on('click', '[data-page-edit-start]', function () {
+				sendMode(true);
+			});
+			$editor.on('click', '[data-page-edit-stop]', function () {
+				sendMode(false);
+			});
+			customize.previewer.bind('pt-page-element-selected', function (element) {
+				if (element && Number(element.pageId) === pageId) {
+					renderSelection(element);
+				}
+			});
+		};
+
+		$('.pt-home-custom-block-control[data-page-builder="true"]').each(function () {
+			initializePageExistingEditor($(this));
+		});
+
 		var saveCustomPages = function () {
 			if (customPagesSetting) {
 				customPagesSetting.set(pages.slice());
@@ -193,34 +539,36 @@
 		};
 
 		var syncPageMenuItems = function () {
-			var pageKeys = pages.map(customPageKey);
 			['header-nav', 'footer-quick-links'].forEach(function (group) {
 				var $list = itemLists.filter(function () {
 					return $(this).attr('data-layout-group') === group;
 				});
+				var labels = {};
+				pages.forEach(function (page) {
+					labels[customPageKey(page)] = page.title || 'Untitled page';
+				});
 				var $items = $list.children('[data-item-key^="custom-page-"]');
 
 				$items.each(function () {
-					if (pageKeys.indexOf($(this).attr('data-item-key')) === -1) {
+					if (!Object.prototype.hasOwnProperty.call(labels, $(this).attr('data-item-key'))) {
 						$(this).remove();
 					}
 				});
 
-				pages.forEach(function (page) {
-					var key = customPageKey(page);
+				Object.keys(labels).forEach(function (key) {
 					var $item = $list.children('[data-item-key]').filter(function () {
 						return $(this).attr('data-item-key') === key;
 					});
 					if (!$item.length) {
 						$item = $('<li class="pt-home-layout-item">').attr('data-item-key', key);
-						$item.append($('<button type="button" class="pt-home-layout-drag" aria-label="Drag to move page link">').text('Move'));
-						$item.append($('<span>').text(page.title));
+						$item.append($('<button type="button" class="pt-home-layout-drag" aria-label="Drag to reorder menu link">').text('Move'));
+						$item.append($('<span>').text(labels[key]));
 						$item.append($('<span class="pt-home-layout-actions">')
 							.append($('<button type="button" class="pt-home-layout-move" data-direction="up" aria-label="Move page link up">').text('\u2191'))
 							.append($('<button type="button" class="pt-home-layout-move" data-direction="down" aria-label="Move page link down">').text('\u2193')));
 						$list.append($item);
 					} else {
-						$item.children('span').not('.pt-home-layout-actions').text(page.title);
+						$item.children('span').not('.pt-home-layout-actions').text(labels[key]);
 					}
 				});
 
@@ -314,81 +662,6 @@
 			}
 		});
 
-		customBlockControl.on('click', '[data-add-block]', function () {
-			var type = $(this).attr('data-add-block');
-			if (!customBlocksSetting || !/^(text|button|image|html|video|gallery|callout|feature_cards|divider)$/.test(type)) {
-				return;
-			}
-
-			var block = {
-				id: 'custom-block-' + Date.now() + '-' + nextBlockId,
-				type: type,
-				title: /^(text|callout|feature_cards)$/.test(type) ? 'New heading' : '',
-				content: type === 'text' ? 'Add your text here.' : type === 'callout' ? 'Add your message here.' : type === 'feature_cards' ? 'Easy to use | A clear and simple experience' : '',
-				label: /^(button|callout)$/.test(type) ? 'Learn more' : '',
-				url: /^(button|callout)$/.test(type) ? '#languages' : '',
-				video_url: '',
-				image_url: '',
-				images: [],
-				images_text: '',
-				alt: '',
-				html: type === 'html' ? '<p>Add your HTML here.</p>' : '',
-				variant: 'line',
-				section: 'hero',
-				position: 'after',
-				width: 'contained',
-				background: 'transparent',
-				spacing: 'normal',
-				align: 'center',
-				offset_x: 0
-			};
-			nextBlockId += 1;
-			blocks.push(block);
-			renderCustomBlocks();
-			saveCustomBlocks();
-		});
-
-		widgetShortcuts.on('click', '[data-open-widget-area]', function () {
-			var area = $(this).attr('data-open-widget-area');
-			var widgetSection = customize.section('sidebar-widgets-' + area);
-			if (widgetSection) {
-				widgetShortcutsError.empty().prop('hidden', true);
-				widgetSection.focus();
-				return;
-			}
-
-			widgetShortcutsError.text('This widget area is unavailable. Reload the Customizer and try again.').prop('hidden', false);
-		});
-
-		customBlockControl.on('input change', '[data-block-field]', function () {
-			var $item = $(this).closest('[data-block-id]');
-			var id = $item.attr('data-block-id');
-			var key = $(this).attr('data-block-field');
-			var block = blocks.find(function (candidate) {
-				return candidate.id === id;
-			});
-
-			if (block && key === 'images_text') {
-				block.images_text = $(this).val();
-				block.images = block.images_text.split(/\r?\n/).map(function (url) {
-					return url.trim();
-				}).filter(Boolean).slice(0, 12);
-				saveCustomBlocks();
-			} else if (block && Object.prototype.hasOwnProperty.call(block, key)) {
-				block[key] = $(this).val();
-				saveCustomBlocks();
-			}
-		});
-
-		customBlockControl.on('click', '.pt-home-custom-block-remove', function () {
-			var id = $(this).closest('[data-block-id]').attr('data-block-id');
-			blocks = blocks.filter(function (block) {
-				return block.id !== id;
-			});
-			renderCustomBlocks();
-			saveCustomBlocks();
-		});
-
 		visibilityControl.on('change', '[data-section-visibility]', function () {
 			if (!visibilitySetting) {
 				return;
@@ -403,23 +676,6 @@
 			}
 			visibilitySetting.set(hidden);
 		});
-
-		if (customBlockList.length) {
-			customBlockList.sortable({
-				axis: 'y',
-				handle: '.pt-home-custom-block-drag',
-				update: function () {
-					var order = readOrder(customBlockList, 'data-block-id');
-					blocks = order.map(function (id) {
-						return blocks.find(function (block) {
-							return block.id === id;
-						});
-					}).filter(Boolean);
-					saveCustomBlocks();
-				}
-			});
-			renderCustomBlocks();
-		}
 
 		customPagesControl.on('click', '[data-add-custom-page]', function () {
 			if (!customPagesSetting) {

@@ -10,6 +10,8 @@ export function initSearch() {
   const resultGrids = [courseGrid, grid].filter(Boolean);
   const noResult = document.querySelector('#noResult');
   const reservedGridHeights = new Map();
+  let searchScrollPosition = null;
+  let scrollRestoreFrame = 0;
   const results = document.createElement('div');
   results.className = 'search-results';
   results.id = 'searchResults';
@@ -19,6 +21,36 @@ export function initSearch() {
   input.setAttribute('aria-controls', results.id);
   input.setAttribute('aria-autocomplete', 'list');
   input.form?.append(results);
+
+  const restoreSearchScrollPosition = () => {
+    if (searchScrollPosition === null) searchScrollPosition = window.scrollY;
+    const scrollPosition = searchScrollPosition;
+    cancelAnimationFrame(scrollRestoreFrame);
+    scrollRestoreFrame = requestAnimationFrame(() => {
+      scrollRestoreFrame = 0;
+      if (window.scrollY === scrollPosition) return;
+      const previousBehavior = document.documentElement.style.scrollBehavior;
+      document.documentElement.style.scrollBehavior = 'auto';
+      window.scrollTo(0, scrollPosition);
+      document.documentElement.style.scrollBehavior = previousBehavior;
+    });
+  };
+
+  input.addEventListener('pointerdown', () => { searchScrollPosition = window.scrollY; });
+  input.addEventListener('focus', () => {
+    if (searchScrollPosition === null) searchScrollPosition = window.scrollY;
+  });
+  input.addEventListener('blur', () => {
+    searchScrollPosition = null;
+    cancelAnimationFrame(scrollRestoreFrame);
+    scrollRestoreFrame = 0;
+  });
+
+  const restoreFocusedSearchScrollPosition = () => {
+    if (searchScrollPosition !== null) restoreSearchScrollPosition();
+  };
+  window.addEventListener('resize', restoreFocusedSearchScrollPosition, { passive: true });
+  window.visualViewport?.addEventListener('resize', restoreFocusedSearchScrollPosition, { passive: true });
 
   // Filtering at the bottom of the page can shrink the document and make the
   // browser clamp scrollY upward. Hold the old grid height until the user
@@ -37,6 +69,9 @@ export function initSearch() {
     const previousGridHeights = new Map(
       resultGrids.map(resultGrid => [resultGrid, resultGrid.getBoundingClientRect().height])
     );
+    resultGrids.forEach(resultGrid => {
+      resultGrid.style.overflowAnchor = query ? 'none' : '';
+    });
     let visibleCount = 0;
 
     const matches = [];
@@ -56,7 +91,7 @@ export function initSearch() {
 
     if (query && matches.length) {
       matches.slice(0, 8).forEach(card => {
-        const link = card.querySelector('a[href]');
+        const link = card.matches('a[href]') ? card : card.querySelector('a[href]');
         if (!link) return;
 
         const item = document.createElement('a');
@@ -101,5 +136,7 @@ export function initSearch() {
       reservedGridHeights.clear();
       resultGrids.forEach(resultGrid => { resultGrid.style.minHeight = ''; });
     }
+
+    restoreSearchScrollPosition();
   });
 }
