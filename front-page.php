@@ -179,5 +179,10 @@ foreach ( pt_get_home_section_order() as $pt_home_section ) {
 	pt_render_home_widget_container( $pt_home_section, 'after' );
 }
 ?>
+<?php if ( have_posts() ) : while ( have_posts() ) : the_post(); ?>
+<div class="pt-elementor-content">
+	<?php the_content(); ?>
+</div>
+<?php endwhile; endif; ?>
 </main>
 <?php get_footer();

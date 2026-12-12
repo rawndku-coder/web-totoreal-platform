@@ -1,15 +1,17 @@
 (function (customize, homeLayout) {
 	'use strict';
 
-	if (!customize || !homeLayout) {
+	if (!customize) {
 		return;
 	}
 
 	var pageBlocksSettingName = window.PT_HOME_LAYOUT && window.PT_HOME_LAYOUT.pageBlocksSetting;
-	var pageBlocksSetting = pageBlocksSettingName ? customize(pageBlocksSettingName) : null;
+	var pageBlocksSetting = null;
 	var pageElementSettingName = window.PT_HOME_LAYOUT && window.PT_HOME_LAYOUT.pageElementSetting;
-	var pageElementSetting = pageElementSettingName ? customize(pageElementSettingName) : null;
+	var pageElementSetting = null;
 	var pageId = Number(window.PT_HOME_LAYOUT && window.PT_HOME_LAYOUT.pageId) || 0;
+	var pageCustomBlocks = null;
+	var pageCustomBlocksListenerBound = false;
 	var editMode = false;
 	var hoveredElement = null;
 
@@ -19,7 +21,7 @@
 			blocks = customize('pt_home_custom_blocks').get() || [];
 		}
 		if (pageBlocksSetting) {
-			blocks = blocks.concat(pageBlocksSetting.get() || []);
+			blocks = blocks.concat(pageCustomBlocks !== null ? pageCustomBlocks : (pageBlocksSetting.get() || []));
 		}
 		return blocks;
 	};
@@ -47,13 +49,36 @@
 		setting.bind(applyLayout);
 	});
 
-	if (pageBlocksSetting) {
-		pageBlocksSetting.bind(applyLayout);
+	if (pageBlocksSettingName) {
+		customize(pageBlocksSettingName, function (setting) {
+			pageBlocksSetting = setting;
+			setting.bind(applyLayout);
+		});
 	}
 
-	if (pageElementSetting) {
-		pageElementSetting.bind(applyLayout);
+	if (pageElementSettingName) {
+		customize(pageElementSettingName, function (setting) {
+			pageElementSetting = setting;
+			setting.bind(applyLayout);
+		});
 	}
+
+	var bindPageCustomBlocksUpdate = function () {
+		if (!customize.preview || pageCustomBlocksListenerBound) {
+			return;
+		}
+		pageCustomBlocksListenerBound = true;
+		customize.preview.bind('pt-page-custom-blocks-updated', function (data) {
+			if (!data || Number(data.pageId) !== pageId || !Array.isArray(data.blocks)) {
+				return;
+			}
+			pageCustomBlocks = data.blocks;
+			applyLayout();
+		});
+	};
+
+	bindPageCustomBlocksUpdate();
+	customize.bind('preview-ready', bindPageCustomBlocksUpdate);
 
 	customize('pt_home_hidden_sections', function (setting) {
 		setting.bind(applyLayout);
@@ -63,8 +88,13 @@
 		setting.bind(applyLayout);
 	});
 
-	var customizePreview = customize.preview;
-	if (customizePreview && pageId) {
+	var initializePageElementEditor = function () {
+		if (!homeLayout || !customize.preview || !pageId || window.PTPageElementEditorInitialized) {
+			return;
+		}
+
+		window.PTPageElementEditorInitialized = true;
+		var customizePreview = customize.preview;
 		var style = document.createElement('style');
 		style.textContent = 'body.pt-page-element-editing header [data-pt-page-element],body.pt-page-element-editing main [data-pt-page-element],body.pt-page-element-editing footer [data-pt-page-element],body.pt-page-element-editing [role="contentinfo"] [data-pt-page-element]{cursor:crosshair!important}body.pt-page-element-editing [data-pt-page-edit-hover]{outline:2px solid #2271b1!important;outline-offset:2px!important}';
 		document.head.appendChild(style);
@@ -129,6 +159,7 @@
 				parentId: parentId,
 				siblings: siblings,
 				canMove: !!(parentId && siblings.length > 1 && element !== document.querySelector('header') && element !== document.querySelector('main') && element !== document.querySelector('footer')),
+				canRemove: !element.matches('header, main, footer, [role="contentinfo"]'),
 				style: {
 					color: asHex(computed.color),
 					background: background === 'rgba(0, 0, 0, 0)' ? '' : asHex(background),
@@ -145,6 +176,20 @@
 			} else {
 				setEditMode(false);
 			}
+		});
+
+		customizePreview.bind('pt-page-element-remove', function (data) {
+			if (!data || Number(data.pageId) !== pageId || !data.elementId) {
+				return;
+			}
+			homeLayout.removePageElement(data.elementId);
+		});
+
+		customizePreview.bind('pt-page-elements-restore', function (data) {
+			if (!data || Number(data.pageId) !== pageId) {
+				return;
+			}
+			homeLayout.restorePageElements();
 		});
 
 		document.addEventListener('pointerover', function (event) {
@@ -177,5 +222,9 @@
 			event.stopImmediatePropagation();
 			customizePreview.send('pt-page-element-selected', describeElement(element));
 		}, true);
-	}
+	};
+
+	initializePageElementEditor();
+	customize.bind('preview-ready', initializePageElementEditor);
+	window.addEventListener('load', initializePageElementEditor);
 })(window.wp && window.wp.customize, window.PTHomeLayout);

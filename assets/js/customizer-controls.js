@@ -24,7 +24,7 @@
 			why: 'Why Choose Us',
 			team: 'Team'
 		};
-		var pages = customPagesSetting ? customPagesSetting.get() : [];
+		var pages = customPagesSetting ? $.extend(true, [], customPagesSetting.get() || []) : [];
 		var editLinks = JSON.parse(customPagesControl.attr('data-edit-links') || '{}');
 		var nextPageId = 1;
 
@@ -92,12 +92,29 @@
 			var widgetShortcuts = customBlockControl.find('.pt-home-widget-shortcuts');
 			var widgetShortcutsError = widgetShortcuts.find('.pt-home-widget-shortcuts-error');
 			var pageBuilder = customBlockControl.attr('data-page-builder') === 'true';
+			var pageUrl = customBlockControl.attr('data-page-url') || '';
+			var pageId = Number(customBlockControl.attr('data-page-id')) || 0;
 			var blockSections = pageBuilder ? { page: 'Page content' } : sections;
-			var blocks = customBlocksSetting ? customBlocksSetting.get() : [];
+			var blocks = customBlocksSetting ? $.extend(true, [], customBlocksSetting.get() || []) : [];
 			var nextBlockId = 1;
 
 			if (!customBlocksSetting || !customBlockList.length) {
 				return;
+			}
+
+			if (pageBuilder && pageUrl) {
+				var pageControl = customize.control(settingName);
+				var pageSection = pageControl ? customize.section(pageControl.section()) : null;
+				var openPagePreview = function (expanded) {
+					if (expanded !== false && customize.previewer && customize.previewer.previewUrl) {
+						customize.previewer.previewUrl.set(pageUrl);
+					}
+				};
+
+				if (pageSection && pageSection.expanded) {
+					pageSection.expanded.bind(openPagePreview);
+					openPagePreview(pageSection.expanded.get());
+				}
 			}
 
 		var renderCustomBlocks = function () {
@@ -117,6 +134,7 @@
 					callout: 'Callout',
 					feature_cards: 'Feature cards',
 					tutorial_card: 'Tutorial card',
+					advanced_course_card: 'Advanced course card',
 					divider: 'Divider / spacer'
 				};
 				var $title = $('<strong>').text(labels[block.type] || 'Widget');
@@ -173,6 +191,14 @@
 					$fields.append(field('Duration (minutes)', 'minutes', block.minutes || 10));
 					$fields.append(field('Font Awesome icon classes', 'icon', block.icon || 'fa-solid fa-code'));
 					$fields.append(field('Guide or lesson link', 'url', block.url));
+				} else if (block.type === 'advanced_course_card') {
+					$fields.append(field('Course title', 'title', block.title));
+					$fields.append(field('Course description', 'content', block.content, true));
+					$fields.append(field('Font Awesome icon classes', 'icon', block.icon || 'fa-solid fa-code'));
+					$fields.append(field('Price', 'price', block.price || '$9'));
+					$fields.append(field('Lesson count', 'lessons', block.lessons || 14));
+					$fields.append(field('Button label', 'label', block.label || 'Preview course'));
+					$fields.append(field('Course link', 'url', block.url));
 				} else if (block.type === 'divider') {
 					$fields.append(selectField('Divider style', 'variant', block.variant || 'line', {
 						line: 'Line',
@@ -180,26 +206,28 @@
 					}));
 				}
 
-				$fields.append(selectField('Container width', 'width', block.width || 'contained', {
-					contained: 'Contained',
-					'full-width': 'Full width'
-				}));
-				$fields.append(selectField('Container background', 'background', block.background || 'transparent', {
-					transparent: 'Transparent',
-					surface: 'Theme surface',
-					primary: 'Primary color'
-				}));
-				$fields.append(selectField('Container spacing', 'spacing', block.spacing || 'normal', {
-					compact: 'Compact',
-					normal: 'Normal',
-					spacious: 'Spacious'
-				}));
-				$fields.append(selectField('Horizontal alignment', 'align', block.align || 'center', {
-					left: 'Left',
-					center: 'Center',
-					right: 'Right'
-				}));
-				$fields.append(rangeField('Fine left / right adjustment', 'offset_x', Number(block.offset_x) || 0, -150, 150, 5));
+				if (block.type !== 'advanced_course_card') {
+					$fields.append(selectField('Container width', 'width', block.width || 'contained', {
+						contained: 'Contained',
+						'full-width': 'Full width'
+					}));
+					$fields.append(selectField('Container background', 'background', block.background || 'transparent', {
+						transparent: 'Transparent',
+						surface: 'Theme surface',
+						primary: 'Primary color'
+					}));
+					$fields.append(selectField('Container spacing', 'spacing', block.spacing || 'normal', {
+						compact: 'Compact',
+						normal: 'Normal',
+						spacious: 'Spacious'
+					}));
+					$fields.append(selectField('Horizontal alignment', 'align', block.align || 'center', {
+						left: 'Left',
+						center: 'Center',
+						right: 'Right'
+					}));
+					$fields.append(rangeField('Fine left / right adjustment', 'offset_x', Number(block.offset_x) || 0, -150, 150, 5));
+				}
 				if (!pageBuilder) {
 					$fields.append(selectField('Place next to section', 'section', block.section, blockSections));
 				}
@@ -216,21 +244,27 @@
 			if (customBlocksSetting) {
 				customBlocksSetting.set(blocks.slice());
 			}
+			if (pageBuilder && pageId && customize.previewer) {
+				customize.previewer.send('pt-page-custom-blocks-updated', {
+					pageId: pageId,
+					blocks: blocks.slice()
+				});
+			}
 		};
 
 			customBlockControl.on('click', '[data-add-block]', function () {
 				var type = $(this).attr('data-add-block');
-				if (!/^(text|button|image|html|video|gallery|callout|feature_cards|tutorial_card|divider)$/.test(type)) {
+				if (!/^(text|button|image|html|video|gallery|callout|feature_cards|tutorial_card|advanced_course_card|divider)$/.test(type)) {
 					return;
 				}
 
 				var block = {
 					id: 'custom-block-' + Date.now() + '-' + nextBlockId,
 					type: type,
-					title: /^(text|callout|feature_cards|tutorial_card)$/.test(type) ? (type === 'tutorial_card' ? 'New tutorial' : 'New heading') : '',
-					content: type === 'text' ? 'Add your text here.' : type === 'callout' ? 'Add your message here.' : type === 'feature_cards' ? 'Easy to use | A clear and simple experience' : type === 'tutorial_card' ? 'Add a short tutorial summary.' : '',
-					label: /^(button|callout)$/.test(type) ? 'Learn more' : '',
-					url: /^(button|callout)$/.test(type) ? (pageBuilder ? '/' : '#languages') : '',
+					title: /^(text|callout|feature_cards|tutorial_card|advanced_course_card)$/.test(type) ? (type === 'tutorial_card' ? 'New tutorial' : type === 'advanced_course_card' ? 'New advanced course' : 'New heading') : '',
+					content: type === 'text' ? 'Add your text here.' : type === 'callout' ? 'Add your message here.' : type === 'feature_cards' ? 'Easy to use | A clear and simple experience' : type === 'tutorial_card' ? 'Add a short tutorial summary.' : type === 'advanced_course_card' ? 'Add a short course description.' : '',
+					label: /^(button|callout|advanced_course_card)$/.test(type) ? (type === 'advanced_course_card' ? 'Preview course' : 'Learn more') : '',
+					url: /^(button|callout|advanced_course_card)$/.test(type) ? (type === 'advanced_course_card' ? '/advanced-courses/' : pageBuilder ? '/' : '#languages') : '',
 					video_url: '',
 					image_url: '',
 					images: [],
@@ -248,7 +282,9 @@
 					language: 'html',
 					level: 'Beginner',
 					minutes: 10,
-					icon: 'fa-solid fa-code'
+					icon: 'fa-solid fa-code',
+					price: '$9',
+					lessons: 14
 				};
 				nextBlockId += 1;
 				blocks.push(block);
@@ -349,8 +385,12 @@
 			var $textFields = $editor.find('[data-page-edit-text]');
 			var $attributes = $editor.find('[data-page-edit-attributes]');
 			var $styles = $editor.find('[data-page-edit-style]');
+			var $restoreRemoved = $editor.find('[data-page-edit-restore]');
+			var pageUrl = $control.attr('data-page-url') || '';
 			var selected = null;
 			var active = false;
+			var activateAfterPreviewLoad = false;
+			var previewActivationTimer = null;
 
 			if (!pageId || !setting || !$editor.length) {
 				return;
@@ -369,6 +409,14 @@
 				edits.elements[elementId] = edits.elements[elementId] || {};
 				edits.elements[elementId][fieldName] = value;
 				setting.set(edits);
+			};
+
+			var updateRestoreButton = function () {
+				var edits = readEdits();
+				var hasRemovedElements = Object.keys(edits.elements).some(function (elementId) {
+					return edits.elements[elementId].removed === true;
+				});
+				$restoreRemoved.prop('hidden', !hasRemovedElements);
 			};
 
 			var makeField = function ($container, label, key, value, type, textId) {
@@ -444,6 +492,7 @@
 				$editor.find('[data-page-edit-hidden]').prop('disabled', element.tag === 'main');
 				$editor.find('[data-page-edit-move="up"]').prop('disabled', !element.canMove || (element.siblings || []).indexOf(element.id) <= 0);
 				$editor.find('[data-page-edit-move="down"]').prop('disabled', !element.canMove || (element.siblings || []).indexOf(element.id) === (element.siblings || []).length - 1);
+				$editor.find('[data-page-edit-remove]').prop('disabled', !element.canRemove);
 				$status.text('Edit the selected element here. Changes appear in the preview and are saved when you Publish.');
 			};
 
@@ -499,6 +548,41 @@
 				$status.text('Element moved. The preview shows its new position.');
 			});
 
+			$editor.on('click', '[data-page-edit-remove]', function () {
+				if (!selected || !selected.canRemove) {
+					return;
+				}
+				if (!window.confirm('Remove this element from the page? You can restore it before publishing or later with Restore removed elements.')) {
+					return;
+				}
+				saveField(selected.id, 'removed', true);
+				if (customize.previewer) {
+					customize.previewer.send('pt-page-element-remove', {
+						pageId: pageId,
+						elementId: selected.id
+					});
+				}
+				$fields.prop('hidden', true);
+				selected = null;
+				updateRestoreButton();
+				$status.text('Element removed from the preview. Publish to save this change.');
+			});
+
+			$editor.on('click', '[data-page-edit-restore]', function () {
+				var edits = readEdits();
+				Object.keys(edits.elements).forEach(function (elementId) {
+					if (edits.elements[elementId].removed === true) {
+						delete edits.elements[elementId].removed;
+					}
+				});
+				setting.set(edits);
+				if (customize.previewer) {
+					customize.previewer.send('pt-page-elements-restore', { pageId: pageId });
+				}
+				updateRestoreButton();
+				$status.text('Removed elements restored in the preview.');
+			});
+
 			var sendMode = function (enabled) {
 				active = enabled;
 				selected = null;
@@ -511,8 +595,36 @@
 				}
 			};
 
+			if (customize.previewer && customize.previewer.bind) {
+				customize.previewer.bind('previewed', function () {
+					if (activateAfterPreviewLoad) {
+						activateAfterPreviewLoad = false;
+						sendMode(true);
+					}
+				});
+				customize.previewer.bind('ready', function () {
+					if (activateAfterPreviewLoad) {
+						activateAfterPreviewLoad = false;
+						sendMode(true);
+					}
+				});
+			}
+
 			$editor.on('click', '[data-page-edit-start]', function () {
 				sendMode(true);
+			});
+			$editor.on('click', '[data-page-edit-open]', function () {
+				if (pageUrl && customize.previewer && customize.previewer.previewUrl) {
+					activateAfterPreviewLoad = true;
+					customize.previewer.previewUrl.set(pageUrl);
+				}
+				sendMode(true);
+				window.clearTimeout(previewActivationTimer);
+				previewActivationTimer = window.setTimeout(function () {
+					if (active) {
+						sendMode(true);
+					}
+				}, 500);
 			});
 			$editor.on('click', '[data-page-edit-stop]', function () {
 				sendMode(false);
@@ -522,6 +634,8 @@
 					renderSelection(element);
 				}
 			});
+			setting.bind(updateRestoreButton);
+			updateRestoreButton();
 		};
 
 		$('.pt-home-custom-block-control[data-page-builder="true"]').each(function () {
@@ -728,6 +842,7 @@
 
 			pages = response.pt_home_custom_pages.pages || pages;
 			editLinks = response.pt_home_custom_pages.edit_links || {};
+			customPagesSetting.set(pages, { silent: true });
 			renderCustomPages();
 			if (response.pt_home_custom_pages.errors && response.pt_home_custom_pages.errors.length) {
 				customPagesError.text(response.pt_home_custom_pages.errors.join(' ')).prop('hidden', false);

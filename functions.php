@@ -6,7 +6,7 @@
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
 // Bump this when theme assets or generated WordPress pages change.
-define( 'PT_VERSION', '1.0.29' );
+define( 'PT_VERSION', '1.0.30' );
 // Bump each policy version when its corresponding policy text changes.
 define( 'PT_TERMS_VERSION', '1' );
 define( 'PT_PRIVACY_POLICY_VERSION', '1' );
@@ -2292,7 +2292,7 @@ function pt_sanitize_custom_blocks( $blocks, $allow_page_section = false ) {
 
 		$id   = isset( $block['id'] ) && is_string( $block['id'] ) ? sanitize_key( $block['id'] ) : '';
 		$type = isset( $block['type'] ) && is_string( $block['type'] ) ? $block['type'] : '';
-		if ( '' === $id || isset( $seen_ids[ $id ] ) || ! in_array( $type, array( 'text', 'button', 'image', 'html', 'video', 'gallery', 'callout', 'feature_cards', 'tutorial_card', 'divider' ), true ) ) {
+		if ( '' === $id || isset( $seen_ids[ $id ] ) || ! in_array( $type, array( 'text', 'button', 'image', 'html', 'video', 'gallery', 'callout', 'feature_cards', 'tutorial_card', 'advanced_course_card', 'divider' ), true ) ) {
 			continue;
 		}
 
@@ -2361,6 +2361,8 @@ function pt_sanitize_custom_blocks( $blocks, $allow_page_section = false ) {
 			'level'    => $level,
 			'minutes'  => $minutes,
 			'icon'     => $icon,
+			'price'    => isset( $block['price'] ) && is_string( $block['price'] ) ? sanitize_text_field( $block['price'] ) : '$9',
+			'lessons'  => isset( $block['lessons'] ) && is_numeric( $block['lessons'] ) ? min( 999, max( 1, absint( $block['lessons'] ) ) ) : 14,
 		);
 	}
 
@@ -2429,6 +2431,9 @@ function pt_sanitize_page_element_edits( $edits ) {
 		}
 		if ( isset( $edit['hidden'] ) ) {
 			$element['hidden'] = (bool) $edit['hidden'];
+		}
+		if ( isset( $edit['removed'] ) ) {
+			$element['removed'] = (bool) $edit['removed'];
 		}
 		if ( isset( $edit['style'] ) && is_array( $edit['style'] ) ) {
 			$style = array();
@@ -2758,18 +2763,21 @@ add_action( 'customize_register', function ( $wp_customize ) {
 			'settings'        => $setting_id,
 			'element_setting' => $element_setting_id,
 			'page_id'          => $page_id,
+			'page_url'         => get_preview_post_link( $page_id ),
 		) ) extends WP_Customize_Control {
 			public $type = 'pt_page_custom_blocks';
 			public $element_setting = '';
 			public $page_id = 0;
+			public $page_url = '';
 
 			public function render_content() {
 				?>
 				<span class="customize-control-title"><?php echo esc_html( $this->label ); ?></span>
-				<p>Navigate the preview to this page, then add, edit, reorder, or remove its content blocks. Drag blocks or use the arrow buttons to reorder them. Paste a page URL into a button link field. Click Publish to save.</p>
-				<div class="pt-home-custom-block-control" data-block-setting="<?php echo esc_attr( $this->id ); ?>" data-element-setting="<?php echo esc_attr( $this->element_setting ); ?>" data-page-id="<?php echo esc_attr( $this->page_id ); ?>" data-page-builder="true">
+				<p>The preview opens this page automatically. Add, edit, reorder, or remove its content blocks here. Drag blocks or use the arrow buttons to reorder them. Paste a page URL into a button link field. Click Publish to save.</p>
+				<div class="pt-home-custom-block-control" data-block-setting="<?php echo esc_attr( $this->id ); ?>" data-element-setting="<?php echo esc_attr( $this->element_setting ); ?>" data-page-id="<?php echo esc_attr( $this->page_id ); ?>" data-page-url="<?php echo esc_url( $this->page_url ); ?>" data-page-builder="true">
 					<div class="pt-page-existing-editor">
 						<p>Edit existing elements too. Start selection, then click text, links, images, cards, or sections in the header, page content, or footer preview.</p>
+						<button type="button" class="button" data-page-edit-open>Edit this page</button>
 						<button type="button" class="button" data-page-edit-start>Start selecting</button>
 						<button type="button" class="button" data-page-edit-stop disabled>Stop selecting</button>
 						<p class="description" data-page-edit-status role="status">Navigate the preview to this page first.</p>
@@ -2782,8 +2790,10 @@ add_action( 'customize_register', function ( $wp_customize ) {
 							<div class="pt-home-custom-block-actions">
 								<button type="button" class="button button-small" data-page-edit-move="up">Move up</button>
 								<button type="button" class="button button-small" data-page-edit-move="down">Move down</button>
+								<button type="button" class="button button-small button-link-delete" data-page-edit-remove>Remove element</button>
 							</div>
 						</fieldset>
+						<button type="button" class="button button-small" data-page-edit-restore hidden>Restore removed elements</button>
 					</div>
 					<div class="pt-home-custom-block-add">
 						<button type="button" class="button" data-add-block="text">Add text</button>
@@ -2794,6 +2804,8 @@ add_action( 'customize_register', function ( $wp_customize ) {
 						<button type="button" class="button" data-add-block="gallery">Add gallery</button>
 						<button type="button" class="button" data-add-block="callout">Add callout</button>
 						<button type="button" class="button" data-add-block="feature_cards">Add feature cards</button>
+						<button type="button" class="button" data-add-block="tutorial_card">Add tutorial card</button>
+						<button type="button" class="button" data-add-block="advanced_course_card">Add advanced course card</button>
 						<button type="button" class="button" data-add-block="divider">Add divider / spacer</button>
 					</div>
 					<ol class="pt-home-custom-block-list"></ol>
@@ -3429,15 +3441,16 @@ function pt_setup_pages() {
 				'post_status' => 'publish',
 			) );
 		}
-		$paid_courses_page = $make( 'Advanced Courses', 'advanced-courses' );
-		if ( $paid_courses_page && 'draft' === get_post_status( $paid_courses_page ) ) {
-			wp_update_post( array( 'ID' => $paid_courses_page, 'post_status' => 'publish' ) );
-		}
-		foreach ( pt_paid_courses() as $slug => $course ) {
-			$course_page = $make( $course['title'], $slug, $paid_courses_page );
-			if ( $course_page && 'draft' === get_post_status( $course_page ) ) {
-				wp_update_post( array( 'ID' => $course_page, 'post_status' => 'publish' ) );
-			}
+	}
+
+	$paid_courses_page = $make( 'Advanced Courses', 'advanced-courses' );
+	if ( $paid_courses_page && 'draft' === get_post_status( $paid_courses_page ) ) {
+		wp_update_post( array( 'ID' => $paid_courses_page, 'post_status' => 'publish' ) );
+	}
+	foreach ( pt_paid_courses() as $slug => $course ) {
+		$course_page = $make( $course['title'], $slug, $paid_courses_page );
+		if ( $course_page && 'draft' === get_post_status( $course_page ) ) {
+			wp_update_post( array( 'ID' => $course_page, 'post_status' => 'publish' ) );
 		}
 	}
 
@@ -3516,8 +3529,14 @@ function pt_ajax_register() {
 	if ( ! is_email( $email ) ) {
 		wp_send_json_error( array( 'message' => 'Enter a valid email address.' ), 422 );
 	}
-	if ( strlen( $password ) < 8 ) {
-		wp_send_json_error( array( 'message' => 'Use a password with at least 8 characters.' ), 422 );
+	if (
+		strlen( $password ) < 8
+		|| ! preg_match( '/[a-z]/', $password )
+		|| ! preg_match( '/[A-Z]/', $password )
+		|| ! preg_match( '/\d/', $password )
+		|| ! preg_match( '/[^A-Za-z0-9]/', $password )
+	) {
+		wp_send_json_error( array( 'message' => 'Use 8+ characters with uppercase and lowercase letters, a number, and a symbol.' ), 422 );
 	}
 	if ( email_exists( $email ) || username_exists( $email ) ) {
 		wp_send_json_error( array( 'message' => 'An account with this email already exists. Try logging in.' ), 409 );

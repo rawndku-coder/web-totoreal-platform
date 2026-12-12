@@ -12,7 +12,12 @@ async function sendAuth(action, form, status, fields) {
   status.textContent = 'Please wait…';
   try {
     const response = await fetch(PT.ajax, { method: 'POST', body, credentials: 'same-origin' });
-    const result = await response.json();
+    let result = null;
+    try {
+      result = await response.json();
+    } catch {
+      result = null;
+    }
     status.textContent = result?.data?.message || (result?.success ? 'Done.' : 'Something went wrong.');
     if (result?.success) {
       window.setTimeout(() => { window.location.href = result.data.redirect || PT.home || '/'; }, 500);

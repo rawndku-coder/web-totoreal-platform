@@ -94,6 +94,33 @@
 	var pageElements = Object.create(null);
 	var pageTextNodes = Object.create(null);
 	var pageTextIds = Object.create(null);
+	var removedElements = Object.create(null);
+
+	var removePageElement = function (elementId) {
+		var element = pageElements[elementId];
+		if (!element || !element.parentNode || removedElements[elementId]) {
+			return;
+		}
+		removedElements[elementId] = {
+			element: element,
+			parent: element.parentNode,
+			nextSibling: element.nextSibling
+		};
+		element.remove();
+	};
+
+	var restorePageElement = function (elementId) {
+		var removed = removedElements[elementId];
+		if (!removed) {
+			return;
+		}
+		if (removed.nextSibling && removed.nextSibling.parentNode === removed.parent) {
+			removed.parent.insertBefore(removed.element, removed.nextSibling);
+		} else {
+			removed.parent.appendChild(removed.element);
+		}
+		delete removedElements[elementId];
+	};
 
 	var indexPageElements = function () {
 		var roots = [
@@ -111,9 +138,14 @@
 		pageTextNodes = Object.create(null);
 		pageTextIds = Object.create(null);
 		roots.forEach(function (root) {
-			var elements = [root.element].concat(Array.prototype.slice.call(root.element.querySelectorAll('*')));
+			var elements = [root.element].concat(Array.prototype.slice.call(root.element.querySelectorAll('*'))).filter(function (element) {
+				return !element.closest('[data-home-custom-block]');
+			});
 			elements.forEach(function (element, elementIndex) {
-				var elementId = 'pt-element-' + root.id + '-' + elementIndex;
+				var elementId = element.getAttribute('data-pt-page-element');
+				if (!elementId) {
+					elementId = 'pt-element-' + root.id + '-' + elementIndex;
+				}
 				element.setAttribute('data-pt-page-element', elementId);
 				pageElements[elementId] = element;
 				pageTextIds[elementId] = [];
@@ -180,6 +212,11 @@
 			});
 			if (typeof edit.hidden === 'boolean') {
 				element.hidden = edit.hidden;
+			}
+			if (edit.removed === true) {
+				removePageElement(elementId);
+			} else if (removedElements[elementId]) {
+				restorePageElement(elementId);
 			}
 
 			var style = edit.style && typeof edit.style === 'object' ? edit.style : {};
@@ -318,7 +355,48 @@
 		container.style.setProperty('--pt-home-block-x', offset + 'px');
 		section.appendChild(container);
 
-		if (block.type === 'text') {
+		if (block.type === 'advanced_course_card') {
+			if (!block.title) {
+				return null;
+			}
+			var courseCard = document.createElement('article');
+			courseCard.className = 'premium-course-card';
+			courseCard.setAttribute('data-home-custom-block', block.id);
+			var courseIcon = document.createElement('span');
+			courseIcon.className = 'premium-course-icon';
+			var courseIconElement = document.createElement('i');
+			courseIconElement.className = block.icon || 'fa-solid fa-code';
+			courseIconElement.setAttribute('aria-hidden', 'true');
+			courseIcon.appendChild(courseIconElement);
+			var courseTitle = document.createElement('h2');
+			courseTitle.textContent = block.title;
+			var courseDescription = document.createElement('p');
+			courseDescription.textContent = block.content || '';
+			var courseFooter = document.createElement('div');
+			courseFooter.className = 'premium-course-footer';
+			var coursePrice = document.createElement('span');
+			coursePrice.className = 'premium-price';
+			var lessonCount = Number(block.lessons);
+			lessonCount = Number.isFinite(lessonCount) ? Math.max(1, Math.min(999, Math.round(lessonCount))) : 14;
+			coursePrice.textContent = block.price || '$9';
+			var courseMeta = document.createElement('small');
+			courseMeta.textContent = ' lifetime · ' + lessonCount + ' lessons';
+			coursePrice.appendChild(courseMeta);
+			courseFooter.appendChild(coursePrice);
+			if (block.label && block.url && /^(https?:|#|\/|\.\.?\/)/i.test(block.url)) {
+				var courseLink = document.createElement('a');
+				courseLink.className = 'btn btn-solid xs';
+				courseLink.href = block.url;
+				courseLink.textContent = block.label;
+				var courseArrow = document.createElement('i');
+				courseArrow.className = 'fa-solid fa-arrow-right';
+				courseArrow.setAttribute('aria-hidden', 'true');
+				courseLink.appendChild(courseArrow);
+				courseFooter.appendChild(courseLink);
+			}
+			courseCard.append(courseIcon, courseTitle, courseDescription, courseFooter);
+			return courseCard;
+		} else if (block.type === 'text') {
 			if (block.title) {
 				var heading = document.createElement('h2');
 				heading.className = 'title';
@@ -541,6 +619,7 @@
 
 		var pageBeforeTarget = main.firstChild;
 		var afterTargets = Object.create(null);
+		var courseBeforeTarget = null;
 		blocks.forEach(function (block) {
 			if (!block || typeof block.section !== 'string' || !/^(before|after)$/.test(block.position)) {
 				return;
@@ -553,6 +632,18 @@
 			}
 
 			if (pageBlock) {
+				if (block.type === 'advanced_course_card') {
+					var courseGrid = main.querySelector('.premium-course-grid');
+					if (courseGrid) {
+						if (block.position === 'before') {
+							courseBeforeTarget = courseBeforeTarget || courseGrid.firstChild;
+							courseGrid.insertBefore(element, courseBeforeTarget);
+						} else {
+							courseGrid.appendChild(element);
+						}
+						return;
+					}
+				}
 				if (block.position === 'before') {
 					main.insertBefore(element, pageBeforeTarget);
 				} else {
@@ -673,6 +764,11 @@
 					value: pageTextNodes[item.id] ? pageTextNodes[item.id].nodeValue : item.value
 				};
 			});
+		},
+		removePageElement: removePageElement,
+		restorePageElement: restorePageElement,
+		restorePageElements: function () {
+			Object.keys(removedElements).forEach(restorePageElement);
 		}
 	};
 	apply(window.PT_HOME_LAYOUT);
